@@ -8,7 +8,7 @@ import { loadNormalizedModel } from '../world/ModelLoader3D.js';
  * stage aura, attack wind-up glow, stun support, and Fire Aura + Coin drops.
  */
 export class Boss3D {
-  constructor(scene, x, z, stageNumber) {
+  constructor(scene, x, z, stageNumber, difficultyKey = GAME_CONFIG.DEFAULT_DIFFICULTY) {
     this.scene = scene;
     this.x = x;
     this.z = z;
@@ -16,17 +16,19 @@ export class Boss3D {
     this.stageNumber = stageNumber;
 
     const cfg = GAME_CONFIG.BOSSES[stageNumber] || GAME_CONFIG.BOSSES[1];
+    const diff = GAME_CONFIG.DIFFICULTIES[difficultyKey] || GAME_CONFIG.DIFFICULTIES.normal;
     this.name = `Lake Guardian • ${cfg.name}`;
     this.radius = cfg.radius * WORLD_3D.SCALE;
-    this.maxHp = cfg.hp;
+    this.maxHp = Math.max(1, Math.round(cfg.hp * diff.monsterHpMult));
     this.hp = this.maxHp;
-    this.baseSpeed = cfg.speed * WORLD_3D.SCALE;
-    this.damage = cfg.damage;
+    this.baseSpeed = cfg.speed * WORLD_3D.SCALE * diff.monsterSpeedMult;
+    this.damage = Math.max(1, Math.round(cfg.damage * diff.monsterDmgMult));
     this.auraDrop = cfg.auraDrop;
     this.coinDrop = cfg.coinDrop;
     this.color = 0x4f9946;
 
-    this.attackCooldown = 1.25;
+    this.attackCooldown = (GAME_CONFIG.BOSS_COMBAT?.ATTACK_COOLDOWN_MS || 1450) / 1000;
+    this.windupDuration = (GAME_CONFIG.BOSS_COMBAT?.ATTACK_WINDUP_MS || 500) / 1000;
     this.attackTimer = 0.6;
     this.windupTimer = 0;
     this.windupTarget = null;
@@ -35,6 +37,9 @@ export class Boss3D {
     this.knockVx = 0;
     this.knockVz = 0;
     this.slowFactor = 1;
+    this.burnTimer = 0;
+    this.burnDps = 0;
+    this.burnTickTimer = 0;
     this.alive = true;
 
     this.animTime = 0;
@@ -171,9 +176,28 @@ export class Boss3D {
     return false;
   }
 
-  update(dt, hero, tree, lakeCollider, _cameraPos, onHitHero, onHitTree) {
+  applyBurn(dps, durationSec) {
+    if (!this.alive) return;
+    this.burnDps = Math.max(this.burnDps, dps);
+    this.burnTimer = Math.max(this.burnTimer, durationSec);
+    if (this.burnTickTimer <= 0) this.burnTickTimer = 0.6;
+  }
+
+  update(dt, hero, tree, lakeCollider, _cameraPos, onHitHero, onHitTree, onBurnTick) {
     if (!this.alive) return;
     this.animTime += dt;
+
+    if (this.burnTimer > 0) {
+      this.burnTimer = Math.max(0, this.burnTimer - dt);
+      this.burnTickTimer -= dt;
+      if (this.burnTickTimer <= 0 && this.burnTimer > 0) {
+        this.burnTickTimer = 0.6;
+        const dmg = Math.max(1, Math.round(this.burnDps * 0.6));
+        const died = this.takeDamage(dmg, 0, 0);
+        onBurnTick?.(this, dmg, died);
+        if (!this.alive) return;
+      }
+    }
 
     if (this.attackTimer > 0) this.attackTimer = Math.max(0, this.attackTimer - dt);
     if (this.stunTimer > 0) this.stunTimer = Math.max(0, this.stunTimer - dt);
@@ -203,17 +227,26 @@ export class Boss3D {
       this.facingAngle = Math.atan2(dx, dz);
     }
 
-    // Wind-up telegraph before slam
+    // 0.5s Wind-up telegraph before slam (dodgeable by stepping back)
     if (this.windupTimer > 0 && this.stunTimer <= 0) {
       this.windupTimer = Math.max(0, this.windupTimer - dt);
       this.auraRingMat.color.setHex(0xffd166);
       this.auraRingMat.opacity = 0.95;
       if (this.windupTimer === 0) {
-        this.attackTimer = this.attackCooldown;
+        const onTree = this.windupTarget === 'tree';
+        this.attackTimer =
+          this.attackCooldown * (onTree ? GAME_CONFIG.BOSS_COMBAT.TREE_ATTACK_COOLDOWN_MULT : 1);
         this.attackAnimTimer = 0.24;
-        if (dist <= targetRad + this.radius + 0.95) {
-          if (this.windupTarget === 'hero') onHitHero(this.damage, this.x, this.z);
-          else onHitTree(this.damage);
+        if (dist <= targetRad + this.radius + 0.72) {
+          if (this.windupTarget === 'hero') {
+            onHitHero(this.damage, this.x, this.z);
+          } else {
+            const treeDmg = Math.max(
+              1,
+              Math.round(this.damage * GAME_CONFIG.BOSS_COMBAT.TREE_DAMAGE_MULT)
+            );
+            onHitTree(treeDmg);
+          }
         }
       }
     } else {
@@ -229,7 +262,7 @@ export class Boss3D {
         vx = (dx / Math.max(0.01, dist)) * spd;
         vz = (dz / Math.max(0.01, dist)) * spd;
       } else if (this.attackTimer <= 0) {
-        this.windupTimer = 0.32;
+        this.windupTimer = this.windupDuration;
         this.windupTarget = useHero ? 'hero' : 'tree';
       }
     }

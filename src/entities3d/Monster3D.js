@@ -8,7 +8,7 @@ import { loadNormalizedModel } from '../world/ModelLoader3D.js';
  * attack lunge, hit flash, stun, and root-slow visuals.
  */
 export class Monster3D {
-  constructor(scene, x, z, typeKey, stageNumber) {
+  constructor(scene, x, z, typeKey, stageNumber, difficultyKey = GAME_CONFIG.DEFAULT_DIFFICULTY) {
     this.scene = scene;
     this.x = x;
     this.z = z;
@@ -18,24 +18,31 @@ export class Monster3D {
     const mult =
       GAME_CONFIG.MONSTERS.STAGE_MULTIPLIERS[stageNumber] ||
       GAME_CONFIG.MONSTERS.STAGE_MULTIPLIERS[1];
+    const diff = GAME_CONFIG.DIFFICULTIES[difficultyKey] || GAME_CONFIG.DIFFICULTIES.normal;
 
-    this.name = typeKey === 'brute' ? 'Fang' : 'Mudling';
+    this.name = base.name;
     this.radius = base.radius * WORLD_3D.SCALE;
-    this.maxHp = Math.round(base.hp * mult.hp);
+    this.maxHp = Math.max(1, Math.round(base.hp * mult.hp * diff.monsterHpMult));
     this.hp = this.maxHp;
-    this.baseSpeed = base.speed * WORLD_3D.SCALE * mult.speed;
-    this.damage = Math.round(base.damage * mult.damage);
+    this.baseSpeed = base.speed * WORLD_3D.SCALE * mult.speed * diff.monsterSpeedMult;
+    this.damage = Math.max(1, Math.round(base.damage * mult.damage * diff.monsterDmgMult));
     this.attackCooldown = base.attackCooldownMs / 1000;
+    this.windupDuration = (GAME_CONFIG.MONSTERS.ATTACK_WINDUP_MS || 500) / 1000;
     this.coinDrop = base.coinDrop;
     this.color = typeKey === 'brute' ? 0x4e4066 : 0x6b4528;
 
-    this.primaryTarget = Math.random() < 0.55 ? 'tree' : 'player';
+    this.primaryTarget = Math.random() < 0.5 ? 'tree' : 'player';
     this.attackTimer = 0;
+    this.windupTimer = 0;
+    this.windupTarget = null;
     this.hitFlashTimer = 0;
     this.stunTimer = 0;
     this.knockVx = 0;
     this.knockVz = 0;
     this.slowFactor = 1;
+    this.burnTimer = 0;
+    this.burnDps = 0;
+    this.burnTickTimer = 0;
     this.alive = true;
 
     this.animTime = Math.random() * 6;
@@ -74,6 +81,31 @@ export class Monster3D {
     this.slowRing.position.y = 0.04;
     this.slowRing.visible = false;
     this.group.add(this.slowRing);
+
+    // 0.5s attack wind-up telegraph ring
+    this.windupRing = new THREE.Mesh(
+      new THREE.RingGeometry(this.radius * 0.95, this.radius * 1.45, 22),
+      new THREE.MeshBasicMaterial({
+        color: 0xffd166,
+        transparent: true,
+        opacity: 0.9,
+        side: THREE.DoubleSide,
+      })
+    );
+    this.windupRing.rotation.x = -Math.PI / 2;
+    this.windupRing.position.y = 0.05;
+    this.windupRing.visible = false;
+    this.group.add(this.windupRing);
+
+    // Fire Staff Burn DoT ring
+    this.burnRing = new THREE.Mesh(
+      new THREE.RingGeometry(this.radius * 0.85, this.radius * 1.18, 18),
+      new THREE.MeshBasicMaterial({ color: 0xff6b35, transparent: true, opacity: 0.85, side: THREE.DoubleSide })
+    );
+    this.burnRing.rotation.x = -Math.PI / 2;
+    this.burnRing.position.y = 0.045;
+    this.burnRing.visible = false;
+    this.group.add(this.burnRing);
 
     this.tintMaterials = [];
 
@@ -185,6 +217,7 @@ export class Monster3D {
     this.primaryTarget = 'player';
     if (stunSec > 0) {
       this.stunTimer = Math.max(this.stunTimer, stunSec);
+      this.windupTimer = 0;
     }
 
     const ratio = Math.max(0, this.hp / this.maxHp);
@@ -199,9 +232,32 @@ export class Monster3D {
     return false;
   }
 
-  update(dt, hero, tree, lakeCollider, cameraPos, onHitHero, onHitTree) {
+  applyBurn(dps, durationSec) {
+    if (!this.alive) return;
+    this.burnDps = Math.max(this.burnDps, dps);
+    this.burnTimer = Math.max(this.burnTimer, durationSec);
+    if (this.burnTickTimer <= 0) this.burnTickTimer = 0.6;
+  }
+
+  update(dt, hero, tree, lakeCollider, cameraPos, onHitHero, onHitTree, onBurnTick) {
     if (!this.alive) return;
     this.animTime += dt;
+
+    if (this.burnTimer > 0) {
+      this.burnTimer = Math.max(0, this.burnTimer - dt);
+      this.burnRing.visible = this.burnTimer > 0;
+      this.burnRing.rotation.z += dt * 4.5;
+      this.burnTickTimer -= dt;
+      if (this.burnTickTimer <= 0 && this.burnTimer > 0) {
+        this.burnTickTimer = 0.6;
+        const dmg = Math.max(1, Math.round(this.burnDps * 0.6));
+        const died = this.takeDamage(dmg, 0, 0);
+        onBurnTick?.(this, dmg, died);
+        if (!this.alive) return;
+      }
+    } else {
+      this.burnRing.visible = false;
+    }
 
     if (this.attackTimer > 0) this.attackTimer = Math.max(0, this.attackTimer - dt);
     if (this.stunTimer > 0) this.stunTimer = Math.max(0, this.stunTimer - dt);
@@ -242,16 +298,40 @@ export class Monster3D {
     let vx = 0;
     let vz = 0;
 
-    if (this.stunTimer <= 0 && this.spawnTimer <= 0) {
-      if (dist > targetRad + this.radius + 0.22) {
+    // 0.5s Attack Wind-up Telegraph (dodgeable by moving out of reach)
+    if (this.windupTimer > 0 && this.stunTimer <= 0) {
+      this.windupTimer = Math.max(0, this.windupTimer - dt);
+      const p = 1 - this.windupTimer / Math.max(0.05, this.windupDuration);
+      this.windupRing.visible = true;
+      this.windupRing.scale.setScalar(0.85 + p * 0.35);
+      this.windupRing.material.color.setHex(p > 0.65 ? 0xff4757 : 0xffd166);
+      if (this.windupTimer === 0) {
+        this.windupRing.visible = false;
+        const onTree = this.windupTarget === 'tree';
+        this.attackTimer =
+          this.attackCooldown * (onTree ? GAME_CONFIG.MONSTERS.TREE_ATTACK_COOLDOWN_MULT : 1);
+        this.attackAnimTimer = 0.18;
+        if (dist <= targetRad + this.radius + 0.45) {
+          if (this.windupTarget === 'hero') {
+            onHitHero(this.damage, this.x, this.z);
+          } else {
+            const treeDmg = Math.max(1, Math.round(this.damage * GAME_CONFIG.MONSTERS.TREE_DAMAGE_MULT));
+            onHitTree(treeDmg);
+          }
+        }
+      }
+    } else {
+      this.windupRing.visible = false;
+    }
+
+    if (this.stunTimer <= 0 && this.spawnTimer <= 0 && this.windupTimer <= 0) {
+      if (dist > targetRad + this.radius + 0.24) {
         const spd = this.baseSpeed * this.slowFactor;
         vx = (dx / Math.max(0.01, dist)) * spd;
         vz = (dz / Math.max(0.01, dist)) * spd;
       } else if (this.attackTimer <= 0) {
-        this.attackTimer = this.attackCooldown;
-        this.attackAnimTimer = 0.18;
-        if (useHero) onHitHero(this.damage, this.x, this.z);
-        else onHitTree(this.damage);
+        this.windupTimer = this.windupDuration;
+        this.windupTarget = useHero ? 'hero' : 'tree';
       }
     }
 
@@ -304,6 +384,11 @@ export class Monster3D {
       this.spawnTimer = Math.max(0, this.spawnTimer - dt);
       const p = 1 - this.spawnTimer / 0.32;
       this.body.scale.setScalar(0.2 + p * 0.8);
+    } else if (this.windupTimer > 0) {
+      const p = 1 - this.windupTimer / Math.max(0.05, this.windupDuration);
+      this.body.rotation.x = -0.28 * Math.sin(p * Math.PI);
+      this.body.position.y = Math.sin(p * Math.PI) * 0.12;
+      this.body.scale.set(1.08, 0.92, 1.08);
     } else if (this.attackAnimTimer > 0) {
       this.attackAnimTimer = Math.max(0, this.attackAnimTimer - dt);
       const lunge = Math.sin((1 - this.attackAnimTimer / 0.18) * Math.PI);

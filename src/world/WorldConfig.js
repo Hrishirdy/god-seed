@@ -20,17 +20,19 @@ export const WORLD_3D = {
   HERO_START: { x: -4.2, z: 1.6, facing: Math.PI / 2 },
   HERO_RADIUS: GAME_CONFIG.PLAYER.RADIUS / 22, // ~0.73
   HERO_SPEED: GAME_CONFIG.PLAYER.SPEED / 22,   // ~10.45 units/s
-  HERO_TURN_SPEED: 3.15, // rad/sec for ArrowLeft / ArrowRight
+  HERO_TURN_SPEED: 11.0, // Smooth character turn responsiveness
 
   CAMERA: {
-    DISTANCE: 6.1,
-    HEIGHT_OFFSET: 1.48,
-    SHOULDER_OFFSET: 0.78,
-    PITCH_DEFAULT: 0.23,
-    PITCH_MIN: 0.04,
-    PITCH_MAX: 0.62,
-    MIN_DIST: 1.55,
-    LOOK_AHEAD: 16.0,
-    SMOOTHING: 11.5,
+    DISTANCE: 6.2,
+    HEIGHT_OFFSET: 1.52,
+    SHOULDER_OFFSET: 0.82,
+    PITCH_DEFAULT: 0.24,
+    PITCH_MIN: -0.08, // slightly above horizon so camera never flips or goes underground
+    PITCH_MAX: 0.72,
+    MIN_DIST: 1.6,
+    LOOK_AHEAD: 18.0,
+    KB_YAW_SPEED: 2.35,
+    KB_PITCH_SPEED: 1.35,
+    SMOOTHING: 15.0,
   },
 };

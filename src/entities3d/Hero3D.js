@@ -36,6 +36,7 @@ export class Hero3D {
     this.fireAura = 0;
 
     this.facingAngle = WORLD_3D.HERO_START.facing || Math.PI / 2;
+    this.attackAimLockTimer = 0;
     this.walkCycle = 0;
     this.idleTime = 0;
     this.isMoving = false;
@@ -127,7 +128,7 @@ export class Hero3D {
     vest.castShadow = true;
     this.rig.add(torso, vest);
 
-    // Backpack Tank (shown when Tank upgrade equipped)
+    // Backpack Tank (15L)
     this.tankGroup = new THREE.Group();
     this.tankGroup.position.set(0, 0.96, -0.36);
     const tankBody = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.54, 10), matWood);
@@ -137,6 +138,21 @@ export class Hero3D {
     this.tankGroup.add(tankBody, tankCap, this.tankWaterGlow);
     this.tankGroup.visible = false;
     this.rig.add(this.tankGroup);
+
+    // Backpack Oak Barrel (10L) with iron hoops & water core
+    this.barrelGroup = new THREE.Group();
+    this.barrelGroup.position.set(0, 0.94, -0.38);
+    const barrelBody = new THREE.Mesh(new THREE.CylinderGeometry(0.29, 0.26, 0.48, 10), matWood);
+    const hoopMat = new THREE.MeshStandardMaterial({ color: 0x454e59, metalness: 0.5, roughness: 0.5 });
+    const hoopTop = new THREE.Mesh(new THREE.CylinderGeometry(0.305, 0.305, 0.06, 10), hoopMat);
+    hoopTop.position.y = 0.14;
+    const hoopBot = new THREE.Mesh(new THREE.CylinderGeometry(0.285, 0.285, 0.06, 10), hoopMat);
+    hoopBot.position.y = -0.14;
+    this.barrelWater = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.1, 10), matWater);
+    this.barrelWater.position.y = 0.24;
+    this.barrelGroup.add(barrelBody, hoopTop, hoopBot, this.barrelWater);
+    this.barrelGroup.visible = false;
+    this.rig.add(this.barrelGroup);
 
     // Green scarf collar + flowing tail
     const scarfCollar = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.4, 0.18, 12), matScarf);
@@ -208,7 +224,23 @@ export class Hero3D {
     this.bucketGroup.add(bkBody, this.bucketWater);
     this.bucketGroup.visible = false;
 
-    this.leftArm.add(this.spoonGroup, this.bucketGroup);
+    this.glassGroup = new THREE.Group();
+    this.glassGroup.position.set(0, -0.56, 0.14);
+    const glBody = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.15, 0.12, 0.28, 10),
+      new THREE.MeshStandardMaterial({
+        color: 0xbfefff,
+        transparent: true,
+        opacity: 0.55,
+        roughness: 0.15,
+      })
+    );
+    this.glassWater = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.09, 0.16, 8), matWater);
+    this.glassWater.position.y = -0.02;
+    this.glassGroup.add(glBody, this.glassWater);
+    this.glassGroup.visible = false;
+
+    this.leftArm.add(this.spoonGroup, this.glassGroup, this.bucketGroup);
 
     // Right Arm + Katana / Gun
     this.rightArm = new THREE.Group();
@@ -240,7 +272,41 @@ export class Hero3D {
     this.gunGroup.add(gBarrel, gTip);
     this.gunGroup.visible = false;
 
-    this.rightArm.add(this.katanaGroup, this.gunGroup);
+    this.spearGroup = new THREE.Group();
+    this.spearGroup.position.set(0, -0.46, 0.1);
+    const spShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 1.8, 6), matWood);
+    spShaft.rotation.x = Math.PI / 2;
+    spShaft.position.z = 0.58;
+    const spCollar = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.1, 6), matGold);
+    spCollar.rotation.x = Math.PI / 2;
+    spCollar.position.z = 1.44;
+    const spTip = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.46, 4), matSteel);
+    spTip.rotation.x = Math.PI / 2;
+    spTip.position.z = 1.7;
+    this.spearGroup.add(spShaft, spCollar, spTip);
+    this.spearGroup.visible = false;
+
+    this.staffGroup = new THREE.Group();
+    this.staffGroup.position.set(0, -0.46, 0.1);
+    const stRod = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.045, 1.55, 6), matWood);
+    stRod.rotation.x = Math.PI / 2;
+    stRod.position.z = 0.52;
+    const stCrown = new THREE.Mesh(new THREE.TorusGeometry(0.14, 0.03, 6, 12), matGold);
+    stCrown.position.z = 1.32;
+    this.staffOrb = new THREE.Mesh(
+      new THREE.OctahedronGeometry(0.16, 0),
+      new THREE.MeshStandardMaterial({
+        color: 0xff6b35,
+        emissive: 0xff4500,
+        emissiveIntensity: 0.9,
+        roughness: 0.2,
+      })
+    );
+    this.staffOrb.position.z = 1.34;
+    this.staffGroup.add(stRod, stCrown, this.staffOrb);
+    this.staffGroup.visible = false;
+
+    this.rightArm.add(this.katanaGroup, this.gunGroup, this.spearGroup, this.staffGroup);
     this.rig.add(this.leftArm, this.rightArm);
 
     this.buildBuffAuras();
@@ -303,9 +369,13 @@ export class Hero3D {
   }
 
   getSpeedMultiplier() {
-    if (this.buffs.swift <= 0) return 1;
-    const base = GAME_CONFIG.BUFFS.SWIFT_WIND.speedMult;
-    return this.water > 0 ? base * (GAME_CONFIG.BUFFS.SWIFT_WIND.waterCarryMult || 1.15) : base;
+    const containerWeight = this.waterUpgrade.speedMult ?? 1.0;
+    const swiftBoost =
+      this.buffs.swift > 0
+        ? GAME_CONFIG.BUFFS.SWIFT_WIND.speedMult *
+          (this.water > 0 ? GAME_CONFIG.BUFFS.SWIFT_WIND.waterCarryMult || 1.15 : 1)
+        : 1;
+    return containerWeight * swiftBoost;
   }
 
   applyBuff(buffType) {
@@ -336,7 +406,15 @@ export class Hero3D {
     if (this.healAuraMesh) this.healAuraMesh.visible = false;
   }
 
-  update(dt, axes, colliders) {
+  faceDirectionImmediate(angle) {
+    this.facingAngle = angle;
+    this.attackAimLockTimer = 0.28;
+    if (this.rig) {
+      this.rig.rotation.y = this.facingAngle;
+    }
+  }
+
+  update(dt, moveVec, colliders) {
     if (this.isDefeated) return [];
     this.idleTime += dt;
 
@@ -353,13 +431,16 @@ export class Hero3D {
       this.healAuraTimer = Math.max(0, this.healAuraTimer - dt);
     }
 
-    const forward = axes?.forward || 0;
-    const turn = axes?.turn || 0;
-    this.isMoving = forward !== 0 || Math.abs(turn) > 0;
+    const mx = moveVec?.x || 0;
+    const mz = moveVec?.z || 0;
+    this.isMoving = mx !== 0 || mz !== 0;
 
     if (this.invulnTimer > 0) this.invulnTimer = Math.max(0, this.invulnTimer - dt);
     if (this.hitFlashTimer > 0) this.hitFlashTimer = Math.max(0, this.hitFlashTimer - dt);
     if (this.attackCooldown > 0) this.attackCooldown = Math.max(0, this.attackCooldown - dt);
+    if (this.attackAimLockTimer > 0) {
+      this.attackAimLockTimer = Math.max(0, this.attackAimLockTimer - dt);
+    }
 
     // Passive stamina regen
     this.stamina = Math.min(this.maxStamina, this.stamina + 16 * dt);
@@ -369,23 +450,14 @@ export class Hero3D {
       if (this.actionTimer === 0) this.actionAnim = null;
     }
 
-    if (turn !== 0) {
-      this.facingAngle += turn * WORLD_3D.HERO_TURN_SPEED * dt;
-      while (this.facingAngle > Math.PI) this.facingAngle -= Math.PI * 2;
-      while (this.facingAngle < -Math.PI) this.facingAngle += Math.PI * 2;
-    }
-
     const speedMult = this.getSpeedMultiplier();
-    if (forward !== 0) {
-      const moveFactor = forward < 0 ? 0.85 : 1.0;
-      const vx = Math.sin(this.facingAngle) * forward * moveFactor * this.speed * speedMult;
-      const vz = Math.cos(this.facingAngle) * forward * moveFactor * this.speed * speedMult;
-      this.x += vx * dt;
-      this.z += vz * dt;
-    }
-
     if (this.isMoving) {
-      this.walkCycle += dt * (forward < 0 ? -10 : 12) * speedMult;
+      this.x += mx * this.speed * speedMult * dt;
+      this.z += mz * this.speed * speedMult * dt;
+      if (this.attackAimLockTimer <= 0) {
+        this.turnTowardAngle(Math.atan2(mx, mz), WORLD_3D.HERO_TURN_SPEED * dt);
+      }
+      this.walkCycle += dt * 12 * speedMult;
     } else {
       this.walkCycle = 0;
     }
@@ -495,6 +567,7 @@ export class Hero3D {
     this.leftArm.rotation.x = -stride * 0.5;
     this.rightArm.rotation.x = stride * 0.5;
     this.rightArm.rotation.y = 0;
+    this.rightArm.position.z = 0;
 
     const scarfWave = Math.sin(this.idleTime * 5.2 + this.walkCycle) * (this.isMoving ? 0.25 : 0.08);
     this.scarfTail.rotation.x = (this.isMoving ? 0.45 : 0.12) + scarfWave * 0.4;
@@ -527,9 +600,15 @@ export class Hero3D {
       const swing = Math.sin(p * Math.PI);
       if (this.weapon.id === 'katana') {
         this.rightArm.rotation.x = -1.25;
-        this.rightArm.rotation.y = THREE.MathUtils.lerp(-1.2, 1.2, p);
+        this.rightArm.rotation.y = THREE.MathUtils.lerp(-1.25, 1.25, p);
+      } else if (this.weapon.id === 'spear') {
+        this.rightArm.rotation.x = -1.52;
+        this.rightArm.position.z = swing * 0.48;
       } else if (this.weapon.id === 'gun') {
-        this.rightArm.rotation.x = -1.45 + swing * 0.22;
+        this.rightArm.rotation.x = -1.48 + swing * 0.26;
+      } else if (this.weapon.id === 'staff') {
+        this.rightArm.rotation.x = -2.0 * swing;
+        this.rig.position.y = bob + swing * 0.1;
       } else {
         this.rightArm.rotation.x = -1.35 * swing;
       }
@@ -577,18 +656,33 @@ export class Hero3D {
   updateVesselVisual() {
     const id = this.waterUpgrade.id;
     this.spoonGroup.visible = id === 'spoon';
+    this.glassGroup.visible = id === 'glass';
     this.bucketGroup.visible = id === 'bucket';
+    this.barrelGroup.visible = id === 'barrel';
     this.tankGroup.visible = id === 'tank';
     const hasWater = this.water > 0;
     this.spoonWater.visible = hasWater;
+    this.glassWater.visible = hasWater;
     this.bucketWater.visible = hasWater;
+    this.barrelWater.visible = hasWater;
     this.tankWaterGlow.visible = hasWater;
   }
 
   updateWeaponVisual() {
     const id = this.weapon.id;
     this.katanaGroup.visible = id === 'katana';
+    this.spearGroup.visible = id === 'spear';
     this.gunGroup.visible = id === 'gun';
+    this.staffGroup.visible = id === 'staff';
+  }
+
+  equipOwnedWeapon(index) {
+    const item = GAME_CONFIG.WEAPON_UPGRADES[index];
+    if (!item || !this.ownedWeapons.has(item.id)) return false;
+    if (this.weaponIndex === index) return true;
+    this.weaponIndex = index;
+    this.updateWeaponVisual();
+    return true;
   }
 
   collectWater() {

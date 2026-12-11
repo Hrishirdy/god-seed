@@ -2,18 +2,18 @@ import * as THREE from 'three';
 import { WORLD_3D } from '../world/WorldConfig.js';
 
 /**
- * Over-the-shoulder third-person chase camera (Free Fire / PUBG style).
- * Follows behind & above the hero's right shoulder along hero facing yaw + optional
- * mouse-drag orbit, pulls closer smoothly to prevent clipping through trees/rocks/ground,
- * and exposes the camera forward aim ray for Gun trajectories & navigation.
+ * Third-person chase camera behind & slightly above the hero's right shoulder.
+ * Tracks independent camera yaw/pitch (pointer lock + keyboard orbit), clamps vertical
+ * tilt to prevent ground clipping or flipping, pulls closer smoothly when blocked by
+ * trees or boulders, and avoids edge jitter via unified exponential smoothing.
  */
 export class CameraRig {
   constructor(aspect) {
     this.camera = new THREE.PerspectiveCamera(56, aspect, 0.3, 180);
-    this.targetPos = new THREE.Vector3();
-    this.lookTarget = new THREE.Vector3();
+    this.smoothHeroPos = new THREE.Vector3(WORLD_3D.HERO_START.x, 0, WORLD_3D.HERO_START.z);
     this.anchorPos = new THREE.Vector3();
     this.desiredPos = new THREE.Vector3();
+    this.lookTarget = new THREE.Vector3();
     this.shakeTime = 0;
     this.shakeIntensity = 0;
     this.currentDist = WORLD_3D.CAMERA.DISTANCE;
@@ -32,18 +32,18 @@ export class CameraRig {
     this.camera.updateProjectionMatrix();
   }
 
-  computeVectors(heroX, heroZ, yaw, pitch, dist) {
+  computeVectors(baseX, baseZ, yaw, pitch, dist) {
     const { HEIGHT_OFFSET, SHOULDER_OFFSET, LOOK_AHEAD } = WORLD_3D.CAMERA;
     const fwdX = Math.sin(yaw);
     const fwdZ = Math.cos(yaw);
-    // Screen-right in Three.js Y-up right-handed coords when looking along (fwdX, 0, fwdZ)
+    // Screen-right vector when looking along (fwdX, 0, fwdZ) with +Y up
     const rightX = -fwdZ;
     const rightZ = fwdX;
 
     this.anchorPos.set(
-      heroX + rightX * SHOULDER_OFFSET,
+      baseX + rightX * SHOULDER_OFFSET,
       HEIGHT_OFFSET,
-      heroZ + rightZ * SHOULDER_OFFSET
+      baseZ + rightZ * SHOULDER_OFFSET
     );
 
     const cosP = Math.cos(pitch);
@@ -51,22 +51,27 @@ export class CameraRig {
 
     this.desiredPos.set(
       this.anchorPos.x - fwdX * dist * cosP,
-      Math.max(0.55, this.anchorPos.y + dist * sinP),
+      Math.max(0.58, this.anchorPos.y + dist * sinP),
       this.anchorPos.z - fwdZ * dist * cosP
     );
 
     const look = new THREE.Vector3(
       this.anchorPos.x + fwdX * LOOK_AHEAD * cosP,
-      Math.max(0.4, this.anchorPos.y - LOOK_AHEAD * sinP * 0.48),
+      Math.max(-2.5, this.anchorPos.y - LOOK_AHEAD * sinP),
       this.anchorPos.z + fwdZ * LOOK_AHEAD * cosP
     );
 
-    return { fwdX, fwdZ, rightX, rightZ, cosP, sinP, look };
+    return { look };
   }
 
-  snapTo(heroX, heroZ, facingAngle = WORLD_3D.HERO_START.facing || Math.PI / 2) {
-    this.activeYaw = facingAngle;
-    this.activePitch = WORLD_3D.CAMERA.PITCH_DEFAULT;
+  snapTo(heroX, heroZ, yaw = WORLD_3D.HERO_START.facing || Math.PI / 2, pitch = WORLD_3D.CAMERA.PITCH_DEFAULT) {
+    this.smoothHeroPos.set(heroX, 0, heroZ);
+    this.activeYaw = yaw;
+    this.activePitch = THREE.MathUtils.clamp(
+      pitch,
+      WORLD_3D.CAMERA.PITCH_MIN,
+      WORLD_3D.CAMERA.PITCH_MAX
+    );
     this.currentDist = WORLD_3D.CAMERA.DISTANCE;
     const { look } = this.computeVectors(
       heroX,
@@ -80,37 +85,36 @@ export class CameraRig {
     this.camera.lookAt(this.lookTarget);
   }
 
-  shake(durationSec = 0.14, intensity = 0.28) {
+  shake(durationSec = 0.14, intensity = 0.25) {
     this.shakeTime = Math.max(this.shakeTime, durationSec);
     this.shakeIntensity = Math.max(this.shakeIntensity, intensity);
   }
 
   /**
-   * Computes shortest non-clipping distance from anchor toward desired camera pos
-   * against solid circular colliders (tree trunk, rocks) and ground plane.
+   * Pulls the camera closer along the anchor->desired ray whenever blocked by
+   * tree trunks/canopies, rocks, or ground plane.
    */
-  resolveCollisionDistance(heroX, heroZ, yaw, pitch, colliders) {
+  resolveCollisionDistance(baseX, baseZ, yaw, pitch, colliders) {
     const { DISTANCE, MIN_DIST } = WORLD_3D.CAMERA;
-    const { cosP, sinP } = this.computeVectors(heroX, heroZ, yaw, pitch, DISTANCE);
+    this.computeVectors(baseX, baseZ, yaw, pitch, DISTANCE);
 
     let maxAllowed = DISTANCE;
     const rayDirX = (this.desiredPos.x - this.anchorPos.x) / DISTANCE;
     const rayDirY = (this.desiredPos.y - this.anchorPos.y) / DISTANCE;
     const rayDirZ = (this.desiredPos.z - this.anchorPos.z) / DISTANCE;
 
-    // Ground clamp: keep camera >= 0.55m above y=0 terrain
+    // Ground plane safety so camera never goes under y = 0.58
     if (rayDirY < -0.001) {
-      const groundHitT = (0.55 - this.anchorPos.y) / rayDirY;
-      if (groundHitT > 0) {
+      const groundHitT = (0.58 - this.anchorPos.y) / rayDirY;
+      if (groundHitT > 0.1) {
         maxAllowed = Math.min(maxAllowed, groundHitT);
       }
     }
 
-    // Ray vs vertical collider cylinders (tree trunk & boulders)
     if (colliders?.circles) {
       for (const c of colliders.circles) {
-        const blockRad = c.radius + 0.42;
-        const maxH = c.kind === 'tree' ? 4.2 : 1.75;
+        const blockRad = c.radius + 0.45;
+        const maxH = c.kind === 'tree' ? 4.8 : 1.9;
         const ox = this.anchorPos.x - c.x;
         const oz = this.anchorPos.z - c.z;
         const a = rayDirX * rayDirX + rayDirZ * rayDirZ;
@@ -133,49 +137,47 @@ export class CameraRig {
       }
     }
 
-    // Also pull in smoothly near sinP ceiling so we stay nicely above horizon
-    void cosP;
-    void sinP;
     return THREE.MathUtils.clamp(maxAllowed, MIN_DIST, DISTANCE);
   }
 
-  update(dt, heroX, heroZ, heroFacing, mouseYaw = 0, mousePitch = 0, colliders = null) {
-    const { PITCH_DEFAULT, PITCH_MIN, PITCH_MAX, SMOOTHING } = WORLD_3D.CAMERA;
-    const desiredYaw = heroFacing + mouseYaw;
-    const desiredPitch = THREE.MathUtils.clamp(PITCH_DEFAULT + mousePitch, PITCH_MIN, PITCH_MAX);
+  update(dt, heroX, heroZ, targetYaw, targetPitch, colliders = null) {
+    const { PITCH_MIN, PITCH_MAX, SMOOTHING } = WORLD_3D.CAMERA;
+    const clampedPitch = THREE.MathUtils.clamp(targetPitch, PITCH_MIN, PITCH_MAX);
 
-    // Angle shortest-path smoothing on camera yaw (prevents spin at +/-PI)
-    let yawDiff = desiredYaw - this.activeYaw;
+    // Smooth hero follow eliminates abrupt border/step snaps
+    const posAlpha = 1 - Math.exp(-SMOOTHING * dt);
+    this.smoothHeroPos.x = THREE.MathUtils.lerp(this.smoothHeroPos.x, heroX, posAlpha);
+    this.smoothHeroPos.z = THREE.MathUtils.lerp(this.smoothHeroPos.z, heroZ, posAlpha);
+
+    // Responsive yet jitter-free angular damping
+    const rotAlpha = 1 - Math.exp(-22 * dt);
+    let yawDiff = targetYaw - this.activeYaw;
     while (yawDiff > Math.PI) yawDiff -= Math.PI * 2;
     while (yawDiff < -Math.PI) yawDiff += Math.PI * 2;
-    const alpha = 1 - Math.exp(-SMOOTHING * dt);
-    this.activeYaw += yawDiff * alpha;
-    this.activePitch += (desiredPitch - this.activePitch) * alpha;
+    this.activeYaw += yawDiff * rotAlpha;
+    this.activePitch += (clampedPitch - this.activePitch) * rotAlpha;
 
     const safeDist = this.resolveCollisionDistance(
-      heroX,
-      heroZ,
+      this.smoothHeroPos.x,
+      this.smoothHeroPos.z,
       this.activeYaw,
       this.activePitch,
       colliders
     );
-    // Pull in rapidly when blocked, ease back out smoothly when clear
-    const distRate = safeDist < this.currentDist ? 18 : 6.5;
+    const distRate = safeDist < this.currentDist ? 22 : 8.5;
     this.currentDist += (safeDist - this.currentDist) * (1 - Math.exp(-distRate * dt));
 
     const { look } = this.computeVectors(
-      heroX,
-      heroZ,
+      this.smoothHeroPos.x,
+      this.smoothHeroPos.z,
       this.activeYaw,
       this.activePitch,
       this.currentDist
     );
 
-    this.targetPos.copy(this.desiredPos);
-    this.camera.position.lerp(this.targetPos, alpha);
-    this.camera.position.y = Math.max(0.55, this.camera.position.y);
-
-    this.lookTarget.lerp(look, alpha);
+    this.camera.position.copy(this.desiredPos);
+    this.camera.position.y = Math.max(0.58, this.camera.position.y);
+    this.lookTarget.copy(look);
 
     if (this.shakeTime > 0) {
       this.shakeTime = Math.max(0, this.shakeTime - dt);
@@ -190,15 +192,14 @@ export class CameraRig {
   }
 
   /**
-   * Returns a normalized 3D world aim direction passing through the screen-center
-   * crosshair from the camera toward an aim point ahead of the muzzle.
+   * Computes world aim direction directly along the screen-center crosshair ray
+   * from a weapon/hand origin so bullets & abilities fly where the crosshair aims.
    */
-  getCrosshairAimDirection(muzzlePos) {
+  getCrosshairAimDirection(originPos) {
     const camDir = new THREE.Vector3();
     this.camera.getWorldDirection(camDir);
     const farPoint = this.camera.position.clone().addScaledVector(camDir, 28);
-    // Aim horizontal + gentle vertical convergence at target height
-    const dir = farPoint.sub(muzzlePos);
+    const dir = farPoint.sub(originPos);
     if (dir.lengthSq() < 0.0001) {
       return camDir.clone().normalize();
     }

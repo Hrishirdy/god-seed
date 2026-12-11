@@ -3,27 +3,38 @@ import { WORLD_3D } from '../world/WorldConfig.js';
 import { Monster3D } from '../entities3d/Monster3D.js';
 
 /**
- * Spawns Mudling & Fang waves around the lake perimeter on the 3D island.
+ * Structured discrete wave manager for 3D God Seed:
+ * Wave 1 starts gentle (3 Mudlings), scaling smoothly from 3-6 early up to ~10 late,
+ * with calm recovery breathers between cleared waves.
  */
 export class WaveManager3D {
-  constructor(scene) {
+  constructor(scene, difficultyKey = GAME_CONFIG.DEFAULT_DIFFICULTY) {
     this.scene = scene;
-    this.spawnTimerSec = 1.6;
+    this.difficultyKey = difficultyKey;
+    this.waveNumber = 0;
+    this.remainingInWave = 0;
+    this.waveActive = false;
+    this.restTimerSec = (GAME_CONFIG.WAVES.FIRST_WAVE_DELAY_MS || 1800) / 1000;
+    this.staggerTimerSec = 0;
   }
 
-  getSpawnIntervalSec(stageNumber) {
-    const { BASE_SPAWN_INTERVAL_MS, MIN_SPAWN_INTERVAL_MS } = GAME_CONFIG.MONSTERS;
-    return (
-      Math.max(
-        MIN_SPAWN_INTERVAL_MS,
-        BASE_SPAWN_INTERVAL_MS - (stageNumber - 1) * 420
-      ) / 1000
-    );
+  get difficulty() {
+    return GAME_CONFIG.DIFFICULTIES[this.difficultyKey] || GAME_CONFIG.DIFFICULTIES.normal;
+  }
+
+  getWaveSize(stageNumber, nextWaveNum) {
+    const cfg = GAME_CONFIG.WAVES;
+    const raw =
+      cfg.START_COUNT +
+      (stageNumber - 1) * cfg.COUNT_PER_STAGE +
+      Math.max(0, nextWaveNum - 1) * cfg.COUNT_PER_WAVE;
+    const scaled = Math.round(raw * this.difficulty.waveSizeMult);
+    return Math.max(2, Math.min(cfg.MAX_WAVE_COUNT, scaled));
   }
 
   getMaxAlive(stageNumber) {
-    const { MAX_ALIVE_BASE, MAX_ALIVE_PER_STAGE } = GAME_CONFIG.MONSTERS;
-    return MAX_ALIVE_BASE + (stageNumber - 1) * MAX_ALIVE_PER_STAGE;
+    const cfg = GAME_CONFIG.WAVES;
+    return Math.min(cfg.MAX_WAVE_COUNT, cfg.MAX_ALIVE_BASE + (stageNumber - 1) * cfg.MAX_ALIVE_PER_STAGE);
   }
 
   pickSpawnPointAroundLake() {
@@ -42,18 +53,61 @@ export class WaveManager3D {
     return { x: lx + rx + 0.4, z: lz };
   }
 
+  /**
+   * Returns { spawned: Monster3D | null, waveStarted: number | 0, waveCleared: number | 0 }
+   */
   update(dt, stageNumber, activeMonsters) {
-    this.spawnTimerSec -= dt;
-    if (this.spawnTimerSec > 0) return null;
+    const nonBossAlive = activeMonsters.filter((m) => m.alive && !m.isBoss).length;
 
-    this.spawnTimerSec = this.getSpawnIntervalSec(stageNumber);
-    if (activeMonsters.length >= this.getMaxAlive(stageNumber)) {
-      return null;
+    if (!this.waveActive) {
+      this.restTimerSec -= dt;
+      if (this.restTimerSec > 0) {
+        return { spawned: null, waveStarted: 0, waveCleared: 0 };
+      }
+      this.waveNumber += 1;
+      this.remainingInWave = this.getWaveSize(stageNumber, this.waveNumber);
+      this.waveActive = true;
+      this.staggerTimerSec = 0;
+      const spawned = this.spawnOne(stageNumber);
+      this.remainingInWave = Math.max(0, this.remainingInWave - (spawned ? 1 : 0));
+      this.staggerTimerSec = (GAME_CONFIG.WAVES.SPAWN_STAGGER_MS || 1200) / 1000;
+      return { spawned, waveStarted: this.waveNumber, waveCleared: 0 };
     }
 
+    if (this.remainingInWave > 0) {
+      this.staggerTimerSec -= dt;
+      if (this.staggerTimerSec <= 0 && nonBossAlive < this.getMaxAlive(stageNumber)) {
+        this.staggerTimerSec = (GAME_CONFIG.WAVES.SPAWN_STAGGER_MS || 1200) / 1000;
+        const spawned = this.spawnOne(stageNumber);
+        if (spawned) {
+          this.remainingInWave -= 1;
+        }
+        return { spawned, waveStarted: 0, waveCleared: 0 };
+      }
+      return { spawned: null, waveStarted: 0, waveCleared: 0 };
+    }
+
+    // All monsters in current wave have been spawned -> check for wave clear
+    if (nonBossAlive === 0) {
+      const clearedNum = this.waveNumber;
+      this.waveActive = false;
+      this.restTimerSec = (GAME_CONFIG.WAVES.REST_BETWEEN_WAVES_MS || 4500) / 1000;
+      return { spawned: null, waveStarted: 0, waveCleared: clearedNum };
+    }
+
+    return { spawned: null, waveStarted: 0, waveCleared: 0 };
+  }
+
+  spawnOne(stageNumber) {
     const pos = this.pickSpawnPointAroundLake();
-    const bruteChance = stageNumber <= 1 ? 0 : Math.min(0.45, 0.15 + (stageNumber - 2) * 0.1);
+    // Wave 1 spawns only Mudlings so the very start is gentle
+    const bruteChance =
+      this.waveNumber <= 1 && stageNumber <= 1
+        ? 0
+        : stageNumber <= 1
+          ? 0.12
+          : Math.min(0.42, 0.16 + (stageNumber - 2) * 0.08);
     const typeKey = Math.random() < bruteChance ? 'brute' : 'imp';
-    return new Monster3D(this.scene, pos.x, pos.z, typeKey, stageNumber);
+    return new Monster3D(this.scene, pos.x, pos.z, typeKey, stageNumber, this.difficultyKey);
   }
 }

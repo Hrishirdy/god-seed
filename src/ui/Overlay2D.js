@@ -2,14 +2,18 @@ import { GAME_CONFIG } from '../config.js';
 
 const VESSEL_ICONS = {
   spoon: '/assets/hero/vessel_spoon.svg',
+  glass: '/assets/hero/vessel_glass.svg',
   bucket: '/assets/hero/vessel_bucket.svg',
+  barrel: '/assets/hero/vessel_barrel.svg',
   tank: '/assets/hero/vessel_tank.svg',
 };
 
 const WEAPON_ICONS = {
   fist: '/assets/ui/icon_fist.svg',
   katana: '/assets/hero/weapon_katana.svg',
+  spear: '/assets/hero/weapon_spear.svg',
   gun: '/assets/hero/weapon_gun.svg',
+  staff: '/assets/hero/weapon_staff.svg',
 };
 
 /**
@@ -101,6 +105,8 @@ export class Overlay2D {
           <div class="bar-track thin"><div id="boss-hp-fill" class="boss-bar-fill"></div></div>
         </div>
 
+        <div id="pointer-hint" class="pointer-hint">Click screen to lock mouse • Numpad 4/6/8/2 or [ ] to orbit</div>
+
         <div id="hud-prompt" class="prompt-pill hidden">Press E — Collect Water</div>
         <div id="hud-toast" class="toast-pill hidden"></div>
 
@@ -122,6 +128,8 @@ export class Overlay2D {
           </div>
         </div>
 
+        <div id="balance-panel" class="balance-panel hidden"></div>
+
         <div class="hud-bottom">
           <div class="wood-card bot-card" style="display:flex;align-items:center;gap:8px;min-width:215px;">
             <img id="hud-vessel-img" src="/assets/hero/vessel_spoon.svg" width="24" height="24" alt="" />
@@ -132,14 +140,19 @@ export class Overlay2D {
           </div>
 
           <div class="bot-hints">
-            Up/Down: Walk &nbsp;•&nbsp; Left/Right: Turn &nbsp;•&nbsp; Drag Mouse: Look &nbsp;•&nbsp; Space: Attack &nbsp;•&nbsp; E: Water &nbsp;•&nbsp; Q: Super &nbsp;•&nbsp; Tab: Shop
+            Up/Down: Forward/Back &nbsp;•&nbsp; Left/Right: Strafe &nbsp;•&nbsp; Click: Mouse Look &nbsp;•&nbsp; Space: Attack &nbsp;•&nbsp; E: Water &nbsp;•&nbsp; Q: Super &nbsp;•&nbsp; Tab: Shop
           </div>
 
-          <div class="wood-card bot-card right" style="display:flex;align-items:center;gap:8px;">
-            <button id="btn-super" class="super-btn" type="button">⚡ SUPER [Q]</button>
-            <img id="hud-weapon-img" src="/assets/ui/icon_fist.svg" width="22" height="22" alt="" />
-            <span class="label gold" id="hud-weapon">Fist</span>
-            <button id="btn-hud-shop" class="mini-btn" style="background:#4ca65a;" type="button">Shop [Tab]</button>
+          <div class="wood-card bot-card right bot-right-col">
+            <div class="bot-right-row">
+              <div id="hud-weapon-slots" class="weapon-slots"></div>
+              <img id="hud-weapon-img" src="/assets/ui/icon_fist.svg" width="20" height="20" alt="" />
+              <span class="label gold" id="hud-weapon" style="font-size:12px;white-space:nowrap;">Fist</span>
+            </div>
+            <div class="bot-right-row" style="width:100%;justify-content:space-between;">
+              <button id="btn-super" class="super-btn" style="padding:5px 10px;font-size:12px;" type="button">⚡ SUPER [Q]</button>
+              <button id="btn-hud-shop" class="mini-btn" style="background:#4ca65a;padding:5px 10px;" type="button">Shop [Tab]</button>
+            </div>
           </div>
         </div>
       </div>
@@ -151,12 +164,29 @@ export class Overlay2D {
           <p class="subtitle">Small Beginnings — Nurture One Tiny Seed Into the Glowing God Tree</p>
 
           <div class="controls-grid">
-            <div class="ctrl-item"><strong>Arrow Keys</strong><span>Up/Down = Walk, Left/Right = Turn</span></div>
-            <div class="ctrl-item"><strong>Mouse Drag</strong><span>Look around over shoulder</span></div>
+            <div class="ctrl-item"><strong>Arrow Keys</strong><span>Up/Down = Walk, Left/Right = Strafe</span></div>
+            <div class="ctrl-item"><strong>Mouse / [ ] / Num</strong><span>Click canvas to lock • Numpad 4/6/8/2 orbit</span></div>
             <div class="ctrl-item"><strong>Space</strong><span>Attack / Shoot crosshair</span></div>
             <div class="ctrl-item"><strong>E</strong><span>Fill at Lake / Pour on Tree</span></div>
             <div class="ctrl-item"><strong>Q / Shift</strong><span>Super Power (uses Stamina)</span></div>
-            <div class="ctrl-item"><strong>Tab / Esc</strong><span>Shop &nbsp;•&nbsp; Pause / Mute [M]</span></div>
+            <div class="ctrl-item"><strong>Tab / Esc</strong><span>Shop &nbsp;•&nbsp; Release Mouse &amp; Pause</span></div>
+          </div>
+
+          <div class="settings-box">
+            <div class="settings-row">
+              <span>Mouse Sensitivity (<strong id="start-sens-val">1.0x</strong>)</span>
+              <input id="start-sens-slider" type="range" min="0.2" max="2.5" step="0.1" value="1.0" />
+            </div>
+            <div class="settings-row">
+              <label for="start-invert-y" style="cursor:pointer;">Invert Mouse Y-Axis</label>
+              <input id="start-invert-y" type="checkbox" />
+            </div>
+          </div>
+
+          <div class="diff-row">
+            <button id="diff-easy" class="diff-btn" type="button">Easy</button>
+            <button id="diff-normal" class="diff-btn active" type="button">Normal</button>
+            <button id="diff-hard" class="diff-btn" type="button">Hard</button>
           </div>
 
           <button id="btn-start" class="wood-btn primary" type="button">PLANT THE SEED</button>
@@ -192,6 +222,16 @@ export class Overlay2D {
       <div id="pause-screen" class="modal-backdrop hidden">
         <div class="wood-modal pause-modal">
           <h2>PAUSED</h2>
+          <div class="settings-box">
+            <div class="settings-row">
+              <span>Sensitivity (<strong id="pause-sens-val">1.0x</strong>)</span>
+              <input id="pause-sens-slider" type="range" min="0.2" max="2.5" step="0.1" value="1.0" />
+            </div>
+            <div class="settings-row">
+              <label for="pause-invert-y" style="cursor:pointer;">Invert Y</label>
+              <input id="pause-invert-y" type="checkbox" />
+            </div>
+          </div>
           <div class="modal-actions">
             <button id="btn-resume" class="wood-btn primary" type="button">RESUME [Esc]</button>
             <button id="btn-pause-shop" class="wood-btn" style="background:#8f5b34;" type="button">OPEN SHOP [Tab]</button>
@@ -266,6 +306,7 @@ export class Overlay2D {
     this.carriedFill = this.root.querySelector('#hud-carried-fill');
     this.weaponImg = this.root.querySelector('#hud-weapon-img');
     this.weaponEl = this.root.querySelector('#hud-weapon');
+    this.weaponSlotsEl = this.root.querySelector('#hud-weapon-slots');
     this.superBtn = this.root.querySelector('#btn-super');
     this.bossBanner = this.root.querySelector('#boss-banner');
     this.bossNameTxt = this.root.querySelector('#boss-name-txt');
@@ -284,6 +325,19 @@ export class Overlay2D {
     this.cinematicTitleEl = this.root.querySelector('#cinematic-title');
     this.cinematicSubEl = this.root.querySelector('#cinematic-sub');
     this.tutorialCardEl = this.root.querySelector('#tutorial-card');
+    this.pointerHintEl = this.root.querySelector('#pointer-hint');
+    this.startSensSlider = this.root.querySelector('#start-sens-slider');
+    this.startSensVal = this.root.querySelector('#start-sens-val');
+    this.startInvertY = this.root.querySelector('#start-invert-y');
+    this.pauseSensSlider = this.root.querySelector('#pause-sens-slider');
+    this.pauseSensVal = this.root.querySelector('#pause-sens-val');
+    this.pauseInvertY = this.root.querySelector('#pause-invert-y');
+    this.balancePanelEl = this.root.querySelector('#balance-panel');
+    this.diffBtns = {
+      easy: this.root.querySelector('#diff-easy'),
+      normal: this.root.querySelector('#diff-normal'),
+      hard: this.root.querySelector('#diff-hard'),
+    };
     this.compassTreeEl = this.root.querySelector('#compass-tree');
     this.compassLakeEl = this.root.querySelector('#compass-lake');
     this.crosshairEl = this.root.querySelector('#tps-crosshair');
@@ -310,6 +364,64 @@ export class Overlay2D {
     this.root.querySelector('#btn-buff-rage').addEventListener('click', () => this.callbacks.onChooseBuff?.('rage'));
     this.root.querySelector('#btn-buff-swift').addEventListener('click', () => this.callbacks.onChooseBuff?.('swift'));
     this.root.querySelector('#btn-tutorial-close').addEventListener('click', () => this.hideTutorial());
+
+    const bindSens = (slider) => {
+      slider?.addEventListener('input', () => {
+        const val = Number(slider.value);
+        this.syncSettings(val, this.pauseInvertY?.checked || false);
+        this.callbacks.onSetSensitivity?.(val);
+      });
+    };
+    const bindInv = (chk) => {
+      chk?.addEventListener('change', () => {
+        const flag = Boolean(chk.checked);
+        this.syncSettings(Number(this.pauseSensSlider?.value || 1.0), flag);
+        this.callbacks.onSetInvertY?.(flag);
+      });
+    };
+    bindSens(this.startSensSlider);
+    bindSens(this.pauseSensSlider);
+    bindInv(this.startInvertY);
+    bindInv(this.pauseInvertY);
+
+    for (const key of ['easy', 'normal', 'hard']) {
+      this.diffBtns[key]?.addEventListener('click', () => {
+        this.setDifficultyUi(key);
+        this.callbacks.onSetDifficulty?.(key);
+      });
+    }
+  }
+
+  setDifficultyUi(diffKey) {
+    for (const [k, btn] of Object.entries(this.diffBtns)) {
+      btn?.classList.toggle('active', k === diffKey);
+    }
+  }
+
+  toggleBalancePanel(text) {
+    if (!this.balancePanelEl) return;
+    const willShow = this.balancePanelEl.classList.contains('hidden');
+    if (willShow) {
+      this.balancePanelEl.textContent = text;
+      this.balancePanelEl.classList.remove('hidden');
+    } else {
+      this.balancePanelEl.classList.add('hidden');
+    }
+  }
+
+  hideBalancePanel() {
+    this.balancePanelEl?.classList.add('hidden');
+  }
+
+  syncSettings(sensitivity, invertY) {
+    const s = Number(sensitivity || 1.0);
+    const label = `${s.toFixed(1)}x`;
+    if (this.startSensSlider) this.startSensSlider.value = `${s}`;
+    if (this.pauseSensSlider) this.pauseSensSlider.value = `${s}`;
+    if (this.startSensVal) this.startSensVal.textContent = label;
+    if (this.pauseSensVal) this.pauseSensVal.textContent = label;
+    if (this.startInvertY) this.startInvertY.checked = Boolean(invertY);
+    if (this.pauseInvertY) this.pauseInvertY.checked = Boolean(invertY);
   }
 
   showStartScreen() {
@@ -425,15 +537,36 @@ export class Overlay2D {
     this.coinsEl.textContent = `${s.coins}`;
     this.auraEl.textContent = `${s.aura}`;
     this.muteBtn.textContent = s.muted ? 'MUTED' : 'AUDIO ON';
+    if (this.pointerHintEl) {
+      this.pointerHintEl.classList.toggle('hidden', Boolean(s.pointerLocked || s.boss));
+    }
 
-    const vKey = s.waterName.toLowerCase();
+    const vCfg = GAME_CONFIG.WATER_UPGRADES[s.waterUpgradeIndex] || GAME_CONFIG.WATER_UPGRADES[0];
+    const vKey = vCfg.id;
     if (VESSEL_ICONS[vKey]) this.vesselImg.src = VESSEL_ICONS[vKey];
-    this.waterCarriedEl.textContent = `Water: ${s.water}/${s.waterCapacity}L (${s.waterName})`;
+    const spdPct = Math.round((vCfg.speedMult ?? 1) * 100);
+    const weightNote = spdPct < 100 ? ` • ${spdPct}% Spd` : '';
+    this.waterCarriedEl.textContent = `Water: ${s.water}/${s.waterCapacity}L (${s.waterName}${weightNote})`;
     this.carriedFill.style.width = `${Math.min(100, (s.water / Math.max(1, s.waterCapacity)) * 100)}%`;
 
-    const wKey = s.weaponName.toLowerCase();
-    if (WEAPON_ICONS[wKey]) this.weaponImg.src = WEAPON_ICONS[wKey];
+    const wKey = (s.weaponName || '').toLowerCase();
+    const wId = GAME_CONFIG.WEAPON_UPGRADES[s.weaponIndex]?.id || wKey;
+    if (WEAPON_ICONS[wId]) this.weaponImg.src = WEAPON_ICONS[wId];
     this.weaponEl.textContent = s.weaponName;
+
+    if (this.weaponSlotsEl) {
+      const owned = new Set(s.ownedWeapons || ['fist']);
+      this.weaponSlotsEl.innerHTML = '';
+      GAME_CONFIG.WEAPON_UPGRADES.forEach((w, idx) => {
+        const slot = document.createElement('button');
+        slot.type = 'button';
+        slot.title = `${idx + 1}: ${w.name}`;
+        slot.className = `w-slot ${idx === s.weaponIndex ? 'active' : owned.has(w.id) ? 'owned' : ''}`;
+        slot.innerHTML = `<span class="w-slot-num">${idx + 1}</span><img src="${WEAPON_ICONS[w.id]}" alt="" />`;
+        slot.addEventListener('click', () => this.callbacks.onSelectWeaponSlot?.(idx + 1));
+        this.weaponSlotsEl.appendChild(slot);
+      });
+    }
 
     const ready = s.stamina >= (s.superCost || 75);
     this.superBtn.classList.toggle('ready', ready);
@@ -554,6 +687,14 @@ export class Overlay2D {
     this.toastTimer = setTimeout(() => {
       this.toastEl.classList.add('hidden');
     }, 1800);
+  }
+
+  hideToast() {
+    if (this.toastTimer) {
+      clearTimeout(this.toastTimer);
+      this.toastTimer = null;
+    }
+    this.toastEl?.classList.add('hidden');
   }
 
   pulseCrosshair() {

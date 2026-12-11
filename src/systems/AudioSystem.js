@@ -104,9 +104,14 @@ export class AudioSystem {
 
   playAttack(weaponId) {
     if (weaponId === 'gun') {
-      this.tone({ freq: 720, endFreq: 180, type: 'square', duration: 0.11, gain: 0.09 });
+      this.tone({ freq: 760, endFreq: 160, type: 'square', duration: 0.14, gain: 0.1 });
     } else if (weaponId === 'katana') {
       this.tone({ freq: 520, endFreq: 220, type: 'sawtooth', duration: 0.11, gain: 0.08 });
+    } else if (weaponId === 'spear') {
+      this.tone({ freq: 680, endFreq: 310, type: 'triangle', duration: 0.12, gain: 0.11 });
+    } else if (weaponId === 'staff') {
+      this.tone({ freq: 300, endFreq: 110, type: 'sawtooth', duration: 0.2, gain: 0.11 });
+      this.tone({ freq: 620, endFreq: 240, type: 'sine', duration: 0.18, gain: 0.08, delay: 0.03 });
     } else {
       this.tone({ freq: 210, endFreq: 95, type: 'triangle', duration: 0.09, gain: 0.12 });
     }
@@ -215,5 +220,14 @@ export class AudioSystem {
 
   playUiHover() {
     this.tone({ freq: 620, type: 'sine', duration: 0.035, gain: 0.035 });
+  }
+
+  playFireExplosion() {
+    this.tone({ freq: 220, endFreq: 55, type: 'sawtooth', duration: 0.24, gain: 0.12 });
+    this.tone({ freq: 440, endFreq: 140, type: 'triangle', duration: 0.18, gain: 0.09, delay: 0.03 });
+  }
+
+  playBurnTick() {
+    this.tone({ freq: 580, endFreq: 320, type: 'sine', duration: 0.06, gain: 0.04 });
   }
 }
