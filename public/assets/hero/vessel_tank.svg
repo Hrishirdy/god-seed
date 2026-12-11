@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+  <!-- Strapped fantasy backpack water tank -->
+  <rect x="14" y="14" width="36" height="40" rx="10" fill="#7d4e2d" stroke="#241a14" stroke-width="3.2"/>
+  <!-- Brass caps & bands -->
+  <rect x="13" y="18" width="38" height="6" rx="2.5" fill="#d9a441" stroke="#241a14" stroke-width="2.6"/>
+  <rect x="13" y="42" width="38" height="6" rx="2.5" fill="#d9a441" stroke="#241a14" stroke-width="2.6"/>
+  <!-- Top brass nozzle -->
+  <rect x="26" y="7" width="12" height="9" rx="2" fill="#e5b856" stroke="#241a14" stroke-width="2.8"/>
+  <!-- Glass gauge window -->
+  <rect x="24" y="25" width="16" height="16" rx="4" fill="#1e4966" stroke="#241a14" stroke-width="2.6"/>
+  <rect x="26" y="28" width="12" height="11" rx="2" fill="#4cc9f0"/>
+  <path d="M27 30 L31 30 L28 36 Z" fill="#bdf1ff" opacity="0.7"/>
+</svg>

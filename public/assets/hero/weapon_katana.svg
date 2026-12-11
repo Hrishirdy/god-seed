@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="80" height="32" viewBox="0 0 80 32">
+  <!-- Handle & pommel -->
+  <rect x="4" y="12" width="17" height="8" rx="3" fill="#2e6f40" stroke="#241a14" stroke-width="2.6"/>
+  <!-- Brass tsuba guard -->
+  <rect x="20" y="7" width="5" height="18" rx="2" fill="#f4c95d" stroke="#241a14" stroke-width="2.5"/>
+  <!-- Curved fantasy steel blade -->
+  <path d="M25 12 Q52 11 75 9 Q70 18 25 19 Z" fill="#dcebf7" stroke="#241a14" stroke-width="2.8" stroke-linejoin="round"/>
+  <path d="M27 13 Q52 12 72 10.5" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round"/>
+</svg>

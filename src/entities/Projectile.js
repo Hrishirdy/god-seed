@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 
 /**
- * Ranged projectile fired by the Gun weapon.
+ * Ranged spirit projectile fired by the Gun weapon with soft shadow and bright core.
  */
 export class Projectile {
   constructor(scene, x, y, angle, speed, damage, maxRange, knockback) {
@@ -17,12 +17,12 @@ export class Projectile {
     this.radius = 5;
     this.alive = true;
 
-    this.gfx = scene.add.graphics().setDepth(24);
-    this.gfx.fillStyle(0xffeaa7, 1);
-    this.gfx.fillCircle(0, 0, this.radius);
-    this.gfx.lineStyle(2, 0xff7b54, 1);
-    this.gfx.strokeCircle(0, 0, this.radius + 1);
-    this.gfx.setPosition(x, y);
+    this.container = scene.add.container(x, y).setDepth(24);
+    const shadow = scene.add.ellipse(0, 8, 10, 4, 0x000000, 0.22);
+    const halo = scene.add.circle(0, 0, 9, 0xff9f43, 0.35);
+    const core = scene.add.circle(0, 0, this.radius, 0xfff3b0, 1);
+    core.setStrokeStyle(2, 0x241a14, 1);
+    this.container.add([shadow, halo, core]);
   }
 
   update(dt, bounds) {
@@ -33,7 +33,7 @@ export class Projectile {
     this.x += stepX;
     this.y += stepY;
     this.distanceTraveled += Math.hypot(stepX, stepY);
-    this.gfx.setPosition(this.x, this.y);
+    this.container.setPosition(this.x, this.y);
 
     if (
       this.distanceTraveled >= this.maxRange ||
@@ -47,6 +47,6 @@ export class Projectile {
   }
 
   destroy() {
-    this.gfx.destroy();
+    this.container.destroy();
   }
 }

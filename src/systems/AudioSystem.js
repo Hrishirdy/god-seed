@@ -132,4 +132,25 @@ export class AudioSystem {
       this.tone({ freq: f, type: 'sawtooth', duration: 0.24, gain: 0.09, delay: idx * 0.12 });
     });
   }
+
+  playStart() {
+    this.tone({ freq: 392, type: 'triangle', duration: 0.12, gain: 0.1 });
+    this.tone({ freq: 523, type: 'sine', duration: 0.18, gain: 0.1, delay: 0.07 });
+  }
+
+  playDefeat() {
+    this.tone({ freq: 240, endFreq: 110, type: 'sine', duration: 0.11, gain: 0.08 });
+  }
+
+  playTreeHurt() {
+    this.tone({ freq: 130, endFreq: 72, type: 'triangle', duration: 0.11, gain: 0.09 });
+  }
+
+  playShopToggle() {
+    this.tone({ freq: 440, endFreq: 560, type: 'sine', duration: 0.08, gain: 0.07 });
+  }
+
+  playPause() {
+    this.tone({ freq: 360, endFreq: 280, type: 'triangle', duration: 0.09, gain: 0.07 });
+  }
 }

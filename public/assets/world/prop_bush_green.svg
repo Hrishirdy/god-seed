@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="76" height="64" viewBox="0 0 76 64">
+  <ellipse cx="38" cy="52" rx="28" ry="8" fill="#000000" opacity="0.24"/>
+  <!-- Lush hand-painted fantasy bush -->
+  <path d="M38 14 C48 13, 55 20, 56 26 C65 28, 68 40, 61 48 C54 53, 22 53, 15 48 C8 40, 11 28, 20 26 C21 20, 28 13, 38 14 Z"
+        fill="#449e4c" stroke="#241a14" stroke-width="3.4" stroke-linejoin="round"/>
+  <ellipse cx="32" cy="27" rx="14" ry="9" fill="#7be06c" opacity="0.55"/>
+  <path d="M22 44 Q38 51 54 44" fill="none" stroke="#235c2c" stroke-width="3" stroke-linecap="round"/>
+  <!-- Small cheerful flowers/berries -->
+  <circle cx="26" cy="34" r="3.2" fill="#ffd166" stroke="#241a14" stroke-width="1.5"/>
+  <circle cx="49" cy="30" r="3.2" fill="#ff7eb6" stroke="#241a14" stroke-width="1.5"/>
+  <circle cx="40" cy="40" r="3" fill="#ffd166" stroke="#241a14" stroke-width="1.5"/>
+</svg>

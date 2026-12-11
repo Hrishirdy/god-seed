@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="80" height="80" viewBox="0 0 80 80">
+  <defs>
+    <radialGradient id="mudBody" cx="38%" cy="32%" r="68%">
+      <stop offset="0%" stop-color="#8c6244"/>
+      <stop offset="60%" stop-color="#5e3e28"/>
+      <stop offset="100%" stop-color="#3a2516"/>
+    </radialGradient>
+    <radialGradient id="eyeGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#fff9a6"/>
+      <stop offset="65%" stop-color="#ffd12b"/>
+      <stop offset="100%" stop-color="#ff9900" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <!-- Dripping mud puddle fringe -->
+  <ellipse cx="40" cy="64" rx="26" ry="9" fill="#462d1b" stroke="#241a14" stroke-width="3"/>
+  <circle cx="19" cy="66" r="4.5" fill="#5e3e28" stroke="#241a14" stroke-width="2.4"/>
+  <circle cx="62" cy="65" r="3.8" fill="#5e3e28" stroke="#241a14" stroke-width="2.4"/>
+  <!-- Squishy dripping blob body -->
+  <path d="M40 14
+           C53 14, 63 26, 65 44
+           C68 50, 68 58, 60 61
+           C52 64, 28 64, 20 61
+           C12 58, 12 50, 15 44
+           C17 26, 27 14, 40 14 Z"
+        fill="url(#mudBody)" stroke="#241a14" stroke-width="3.6" stroke-linejoin="round"/>
+  <!-- Mud drip streaks -->
+  <path d="M22 44 Q20 55 24 61 M58 42 Q60 54 55 60 M39 21 Q37 29 41 32"
+        fill="none" stroke="#362113" stroke-width="2.5" stroke-linecap="round"/>
+  <!-- Glossy highlight -->
+  <ellipse cx="32" cy="27" rx="8" ry="4.5" transform="rotate(-22 32 27)" fill="#b88965" opacity="0.55"/>
+  <!-- Glowing yellow eyes -->
+  <circle cx="31" cy="41" r="8.5" fill="url(#eyeGlow)"/>
+  <circle cx="49" cy="41" r="8.5" fill="url(#eyeGlow)"/>
+  <ellipse cx="31" cy="41" rx="4.5" ry="5.5" fill="#ffe94d" stroke="#241a14" stroke-width="2.2"/>
+  <ellipse cx="49" cy="41" rx="4.5" ry="5.5" fill="#ffe94d" stroke="#241a14" stroke-width="2.2"/>
+  <circle cx="32.2" cy="39.5" r="1.6" fill="#ffffff"/>
+  <circle cx="50.2" cy="39.5" r="1.6" fill="#ffffff"/>
+</svg>

@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="56" height="56" viewBox="0 0 56 56">
+  <!-- Iron handle arch -->
+  <path d="M15 20 C15 7, 41 7, 41 20" fill="none" stroke="#241a14" stroke-width="5" stroke-linecap="round"/>
+  <path d="M15 20 C15 7, 41 7, 41 20" fill="none" stroke="#99aab5" stroke-width="2.4" stroke-linecap="round"/>
+  <!-- Wooden bucket body -->
+  <path d="M13 20 L43 20 L39 46 C39 49, 17 49, 17 46 Z" fill="#8f5b34" stroke="#241a14" stroke-width="3.2" stroke-linejoin="round"/>
+  <!-- Plank lines -->
+  <line x1="22" y1="22" x2="23" y2="47" stroke="#5b371d" stroke-width="2"/>
+  <line x1="34" y1="22" x2="33" y2="47" stroke="#5b371d" stroke-width="2"/>
+  <!-- Iron bands -->
+  <path d="M14 28 Q28 31 42 28" fill="none" stroke="#4f5b66" stroke-width="3.5"/>
+  <path d="M16 40 Q28 43 40 40" fill="none" stroke="#4f5b66" stroke-width="3.2"/>
+  <!-- Rim -->
+  <ellipse cx="28" cy="20" rx="15" ry="4.5" fill="#6b4226" stroke="#241a14" stroke-width="2.8"/>
+</svg>

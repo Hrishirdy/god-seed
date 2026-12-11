@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="56" height="56" viewBox="0 0 56 56">
+  <!-- Long-handled wooden water spoon / ladle -->
+  <path d="M12 44 L33 23" stroke="#7d4e2d" stroke-width="7" stroke-linecap="round"/>
+  <path d="M12 44 L33 23" stroke="#241a14" stroke-width="9" stroke-linecap="round" opacity="0.25"/>
+  <ellipse cx="38" cy="18" rx="12" ry="9" transform="rotate(-35 38 18)" fill="#9b663e" stroke="#241a14" stroke-width="3"/>
+  <ellipse cx="38" cy="17.5" rx="8" ry="5.5" transform="rotate(-35 38 17.5)" fill="#5c3920"/>
+</svg>

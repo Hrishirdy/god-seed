@@ -1,8 +1,19 @@
+import Phaser from 'phaser';
 import { GAME_CONFIG } from '../config.js';
+import { ART_THEME } from '../ui/theme.js';
+
+const TREE_VISUAL_SCALES = {
+  1: 0.56,
+  2: 0.62,
+  3: 0.72,
+  4: 0.78,
+  5: 0.84,
+};
 
 /**
- * The God Seed / Tree entity spanning 5 visual & mechanical stages.
- * Simple shape placeholders are grouped cleanly inside redraw() for easy sprite replacement.
+ * The God Seed / Tree entity spanning 5 hand-painted SVG stages
+ * with gentle swaying, Stage 3+ mossy root aura, Stage 5 floating light motes,
+ * and a dramatic evolution animation.
  */
 export class Tree {
   constructor(scene, x, y) {
@@ -18,24 +29,58 @@ export class Tree {
     this.maxHp = firstStage.maxHp;
     this.hp = this.maxHp;
 
-    // Gate for Milestone 4 bosses (always false in Milestone 1)
     this.bossLocked = false;
     this.hitFlashTimer = 0;
+    this.animTime = 0;
+    this.isEvolvingAnim = false;
 
-    this.container = scene.add.container(x, y);
-    this.gfx = scene.add.graphics();
+    this.container = scene.add.container(x, y).setDepth(15);
+
+    // Ground root aura & soft shadow
+    this.auraGfx = scene.add.graphics();
+    this.shadowGfx = scene.add.graphics();
+
+    // Seed/God-tree gentle radial pulse
+    this.glowCircle = scene.add.circle(0, -14, 34, 0xffeaa7, 0.18);
+
+    // Main tree sprite anchored at root base for natural swaying
+    this.sprite = scene.add
+      .image(0, 14, 'tree_stage_1')
+      .setOrigin(0.5, 0.82)
+      .setScale(TREE_VISUAL_SCALES[1]);
+
+    // Floating light motes for Golden God Tree (Stage 5)
+    this.lightMotes = [];
+    for (let i = 0; i < 8; i++) {
+      const mote = scene.add
+        .circle(0, -40, Phaser.Math.FloatBetween(2.5, 4.5), 0xfff3a1, 0.85)
+        .setVisible(false);
+      mote.orbitAngle = (Math.PI * 2 * i) / 8;
+      mote.orbitRadius = Phaser.Math.FloatBetween(44, 88);
+      mote.orbitSpeed = Phaser.Math.FloatBetween(0.5, 0.95);
+      mote.floatOffset = Phaser.Math.FloatBetween(0, Math.PI * 2);
+      this.lightMotes.push(mote);
+    }
+
     this.label = scene.add
       .text(0, 56, '', {
+        fontFamily: ART_THEME.FONT_FAMILY,
         fontSize: '13px',
         fontStyle: 'bold',
-        color: '#f2e8cf',
-        stroke: '#141210',
-        strokeThickness: 3,
+        color: '#f7efd8',
+        stroke: ART_THEME.OUTLINE_HEX,
+        strokeThickness: 3.5,
       })
       .setOrigin(0.5);
 
-    this.container.add([this.gfx, this.label]);
-    this.container.setDepth(15);
+    this.container.add([
+      this.auraGfx,
+      this.shadowGfx,
+      this.glowCircle,
+      this.sprite,
+      ...this.lightMotes,
+      this.label,
+    ]);
 
     this.redraw();
   }
@@ -103,101 +148,141 @@ export class Tree {
     this.hp = Math.min(this.maxHp, this.hp + cfg.hpBonusOnEnter);
 
     this.redraw();
-
-    // Subtle growth pulse animation
-    this.scene.tweens.add({
-      targets: this.container,
-      scaleX: 1.15,
-      scaleY: 1.15,
-      duration: 180,
-      yoyo: true,
-      ease: 'Quad.easeOut',
-    });
+    this.playEvolutionAnimation();
 
     return true;
   }
 
+  playEvolutionAnimation() {
+    const targetScale = TREE_VISUAL_SCALES[this.stageNumber] || 0.7;
+    this.isEvolvingAnim = true;
+
+    // Radiant light pillar behind the tree
+    const beam = this.scene.add
+      .rectangle(this.x, this.y - 80, 56, 260, 0xfff3a1, 0.65)
+      .setDepth(14);
+    this.scene.tweens.add({
+      targets: beam,
+      scaleX: 2.2,
+      alpha: 0,
+      duration: 620,
+      ease: 'Cubic.easeOut',
+      onComplete: () => beam.destroy(),
+    });
+
+    // Double shockwave rings
+    [0xa8e6cf, 0xf9ca24].forEach((col, idx) => {
+      const ring = this.scene.add.circle(this.x, this.y, 18, col, 0).setDepth(26);
+      ring.setStrokeStyle(4, col, 0.95);
+      this.scene.tweens.add({
+        targets: ring,
+        scale: 7 + idx * 2.5,
+        alpha: 0,
+        duration: 580 + idx * 140,
+        delay: idx * 80,
+        ease: 'Cubic.easeOut',
+        onComplete: () => ring.destroy(),
+      });
+    });
+
+    // Bursting leaves & golden motes
+    for (let i = 0; i < 16; i++) {
+      const a = (Math.PI * 2 * i) / 16 + Phaser.Math.FloatBetween(-0.2, 0.2);
+      const dist = Phaser.Math.FloatBetween(45, 115);
+      const col = i % 2 === 0 ? 0x78e08f : 0xffd166;
+      const mote = this.scene.add.circle(this.x, this.y - 16, Phaser.Math.FloatBetween(3.5, 6), col, 0.95).setDepth(36);
+      this.scene.tweens.add({
+        targets: mote,
+        x: this.x + Math.cos(a) * dist,
+        y: this.y - 24 + Math.sin(a) * dist * 0.75,
+        scale: 0.2,
+        alpha: 0,
+        duration: Phaser.Math.Between(460, 720),
+        ease: 'Cubic.easeOut',
+        onComplete: () => mote.destroy(),
+      });
+    }
+
+    // Dramatic elastic scale overshoot on the new stage sprite
+    this.sprite.setScale(targetScale * 0.55);
+    this.sprite.setTint(0xffffcc);
+    this.scene.tweens.add({
+      targets: this.sprite,
+      scaleX: targetScale * 1.18,
+      scaleY: targetScale * 1.24,
+      duration: 240,
+      ease: 'Back.easeOut',
+      onComplete: () => {
+        this.sprite.clearTint();
+        this.scene.tweens.add({
+          targets: this.sprite,
+          scaleX: targetScale,
+          scaleY: targetScale,
+          duration: 280,
+          ease: 'Elastic.easeOut',
+          onComplete: () => {
+            this.isEvolvingAnim = false;
+          },
+        });
+      },
+    });
+  }
+
   redraw() {
-    const g = this.gfx;
     const cfg = this.stageConfig;
     const stage = cfg.stage;
-    g.clear();
+    const scale = TREE_VISUAL_SCALES[stage] || 0.7;
 
-    // Stage 3+ root slow aura preview ring
+    // Swap sprite texture & scale
+    this.sprite.setTexture(`tree_stage_${stage}`);
+    if (!this.isEvolvingAnim) {
+      this.sprite.setScale(scale);
+    }
+
+    // Stage 3+ mossy root-slow aura ring
+    const aura = this.auraGfx;
+    aura.clear();
     if (cfg.rootSlowRadius > 0) {
-      g.lineStyle(2, 0x8bc34a, 0.35);
-      g.strokeCircle(0, 0, cfg.rootSlowRadius);
-      g.fillStyle(0x6ab04c, 0.08);
-      g.fillCircle(0, 0, cfg.rootSlowRadius);
+      aura.fillStyle(0x58b368, 0.09);
+      aura.fillCircle(0, 0, cfg.rootSlowRadius);
+      aura.lineStyle(2.5, 0x8be072, 0.42);
+      aura.strokeCircle(0, 0, cfg.rootSlowRadius);
+
+      // Decorative mossy root ticks around the slow circle
+      aura.lineStyle(3, 0x6ab04c, 0.5);
+      for (let i = 0; i < 8; i++) {
+        const a = (Math.PI * 2 * i) / 8 + 0.25;
+        aura.beginPath();
+        aura.moveTo(Math.cos(a) * (cfg.rootSlowRadius - 8), Math.sin(a) * (cfg.rootSlowRadius - 8));
+        aura.lineTo(Math.cos(a) * (cfg.rootSlowRadius + 4), Math.sin(a) * (cfg.rootSlowRadius + 4));
+        aura.strokePath();
+      }
     }
 
-    // Soil mound under the tree
-    g.fillStyle(0x523c28, 1);
-    g.fillEllipse(0, 10, cfg.trunkRadius * 3.1, cfg.trunkRadius * 1.5);
+    // Soft ground shadow scaled to tree stage
+    const shadow = this.shadowGfx;
+    shadow.clear();
+    const sw = 36 + stage * 22;
+    const sh = 14 + stage * 8;
+    shadow.fillStyle(0x000000, 0.28);
+    shadow.fillEllipse(0, 16, sw, sh);
 
+    // Glow halo (strong on glowing Seed and Golden God Tree)
     if (stage === 1) {
-      // Stage 1: Tiny Seed
-      g.fillStyle(GAME_CONFIG.COLORS.TREE_SEED, 1);
-      g.fillEllipse(0, 0, 20, 26);
-      g.lineStyle(2, 0x3e2723, 1);
-      g.strokeEllipse(0, 0, 20, 26);
-      // Little tiny tip
-      g.fillStyle(0xa8d582, 1);
-      g.fillTriangle(-4, -10, 4, -10, 0, -18);
-    } else if (stage === 2) {
-      // Stage 2: Sprout
-      g.fillStyle(GAME_CONFIG.COLORS.TREE_TRUNK, 1);
-      g.fillRoundedRect(-5, -16, 10, 24, 4);
-      g.fillStyle(GAME_CONFIG.COLORS.TREE_LEAVES_1, 1);
-      g.fillEllipse(-12, -18, 20, 12);
-      g.fillEllipse(12, -20, 20, 12);
-      g.fillCircle(0, -24, 10);
-    } else if (stage === 3) {
-      // Stage 3: Young Tree (visible roots + leafy crown)
-      this.drawRoots(g, 4, 38, 6);
-      g.fillStyle(GAME_CONFIG.COLORS.TREE_TRUNK, 1);
-      g.fillCircle(0, 0, cfg.trunkRadius);
-      g.fillStyle(GAME_CONFIG.COLORS.TREE_LEAVES_1, 0.95);
-      g.fillCircle(0, -14, cfg.canopyRadius);
-      g.fillStyle(GAME_CONFIG.COLORS.TREE_LEAVES_2, 0.8);
-      g.fillCircle(-14, -20, cfg.canopyRadius * 0.55);
-      g.fillCircle(14, -18, cfg.canopyRadius * 0.52);
-    } else if (stage === 4) {
-      // Stage 4: Big Tree (thick roots, lush layered canopy, fruit buds)
-      this.drawRoots(g, 6, 54, 8);
-      g.fillStyle(GAME_CONFIG.COLORS.TREE_TRUNK, 1);
-      g.fillCircle(0, 0, cfg.trunkRadius);
-      g.fillStyle(GAME_CONFIG.COLORS.TREE_LEAVES_1, 0.95);
-      g.fillCircle(0, -16, cfg.canopyRadius);
-      g.fillStyle(GAME_CONFIG.COLORS.TREE_LEAVES_2, 0.85);
-      g.fillCircle(-24, -26, cfg.canopyRadius * 0.58);
-      g.fillCircle(24, -22, cfg.canopyRadius * 0.56);
-      g.fillCircle(0, -34, cfg.canopyRadius * 0.55);
-      // Decorative fruit buds on canopy
-      g.fillStyle(0xff6b6b, 1);
-      g.fillCircle(-26, -12, 5);
-      g.fillCircle(22, -28, 5);
-      g.fillCircle(6, -4, 5);
+      this.glowCircle.setPosition(0, -8).setRadius(32).setFillStyle(0xb8f2b6, 0.22).setVisible(true);
+    } else if (stage === 5) {
+      this.glowCircle.setPosition(0, -48).setRadius(112).setFillStyle(0xffeaa7, 0.2).setVisible(true);
     } else {
-      // Stage 5: God Tree (radiant golden aura, grand canopy)
-      g.fillStyle(GAME_CONFIG.COLORS.TREE_GOD_GLOW, 0.16);
-      g.fillCircle(0, -10, cfg.canopyRadius + 24);
-      g.lineStyle(3, GAME_CONFIG.COLORS.TREE_GOD_GLOW, 0.7);
-      g.strokeCircle(0, -10, cfg.canopyRadius + 14);
-
-      this.drawRoots(g, 8, 68, 10);
-      g.fillStyle(0x7c4d25, 1);
-      g.fillCircle(0, 0, cfg.trunkRadius);
-
-      g.fillStyle(GAME_CONFIG.COLORS.TREE_LEAVES_3, 0.95);
-      g.fillCircle(0, -18, cfg.canopyRadius);
-      g.fillStyle(GAME_CONFIG.COLORS.TREE_LEAVES_2, 0.85);
-      g.fillCircle(-32, -28, cfg.canopyRadius * 0.55);
-      g.fillCircle(32, -28, cfg.canopyRadius * 0.55);
-      g.fillStyle(GAME_CONFIG.COLORS.TREE_GOD_GLOW, 0.75);
-      g.fillCircle(0, -40, cfg.canopyRadius * 0.35);
+      this.glowCircle.setVisible(false);
     }
 
+    // Stage 5 floating light motes
+    const showMotes = stage === 5;
+    for (const m of this.lightMotes) {
+      m.setVisible(showMotes);
+    }
+
+    // Label placement & text
     this.label.setY(cfg.trunkRadius + 30);
     if (this.isMaxStage) {
       this.label.setText(`${cfg.name} (MAX)`);
@@ -212,31 +297,48 @@ export class Tree {
     if (this.hp <= 0) return false;
     this.hp = Math.max(0, this.hp - amount);
     this.hitFlashTimer = 140;
-    this.container.setAlpha(0.75);
+    this.sprite.setTint(0xff8a80);
     return true;
   }
 
   update(dt) {
+    this.animTime += dt;
+
     if (this.hitFlashTimer > 0) {
       this.hitFlashTimer = Math.max(0, this.hitFlashTimer - dt * 1000);
-      if (this.hitFlashTimer === 0) {
-        this.container.setAlpha(1);
+      if (this.hitFlashTimer === 0 && !this.isEvolvingAnim) {
+        this.sprite.clearTint();
       }
     }
-  }
 
-  drawRoots(g, count, length, thickness) {
-    g.lineStyle(thickness, 0x563518, 0.95);
-    for (let i = 0; i < count; i++) {
-      const angle = (Math.PI * 2 * i) / count + 0.3;
-      const x1 = Math.cos(angle) * (this.trunkRadius * 0.7);
-      const y1 = Math.sin(angle) * (this.trunkRadius * 0.7);
-      const x2 = Math.cos(angle) * length;
-      const y2 = Math.sin(angle) * length;
-      g.beginPath();
-      g.moveTo(x1, y1);
-      g.lineTo(x2, y2);
-      g.strokePath();
+    const stage = this.stageNumber;
+
+    // Gentle breeze sway & breathing
+    if (!this.isEvolvingAnim) {
+      const baseScale = TREE_VISUAL_SCALES[stage] || 0.7;
+      if (stage === 1) {
+        const pulse = 1 + Math.sin(this.animTime * 3.1) * 0.04;
+        this.sprite.setScale(baseScale * pulse);
+        this.sprite.setAngle(Math.sin(this.animTime * 1.8) * 1.2);
+        this.glowCircle.setAlpha(0.16 + (Math.sin(this.animTime * 3.1) + 1) * 0.09);
+      } else {
+        const swayDeg = stage === 2 ? 3.2 : 2.1;
+        this.sprite.setAngle(Math.sin(this.animTime * 1.65) * swayDeg);
+        const breath = 1 + Math.sin(this.animTime * 2.2) * 0.015;
+        this.sprite.setScale(baseScale, baseScale * breath);
+      }
+    }
+
+    // Orbiting floating lights on Golden God Tree
+    if (stage === 5) {
+      this.glowCircle.setAlpha(0.16 + (Math.sin(this.animTime * 2.4) + 1) * 0.07);
+      for (const m of this.lightMotes) {
+        m.orbitAngle += m.orbitSpeed * dt;
+        const mx = Math.cos(m.orbitAngle) * m.orbitRadius;
+        const my = -56 + Math.sin(m.orbitAngle) * (m.orbitRadius * 0.45) + Math.sin(this.animTime * 2.8 + m.floatOffset) * 10;
+        m.setPosition(mx, my);
+        m.setAlpha(0.55 + (Math.sin(this.animTime * 4 + m.floatOffset) + 1) * 0.22);
+      }
     }
   }
 }

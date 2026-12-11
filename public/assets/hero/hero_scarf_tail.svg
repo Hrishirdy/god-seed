@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="48" viewBox="0 0 64 48">
+  <defs>
+    <linearGradient id="scarfTail" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#5cc070"/>
+      <stop offset="100%" stop-color="#2e7340"/>
+    </linearGradient>
+  </defs>
+  <path d="M6 16 C20 12, 34 22, 54 17 L50 26 L56 32 L44 33 L49 38 C31 35, 19 26, 6 26 Z"
+        fill="url(#scarfTail)" stroke="#241a14" stroke-width="3.2" stroke-linejoin="round"/>
+</svg>

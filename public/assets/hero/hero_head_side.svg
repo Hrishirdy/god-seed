@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 96 96">
+  <defs>
+    <linearGradient id="skinS" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#f9d4b4"/>
+      <stop offset="100%" stop-color="#dfaa82"/>
+    </linearGradient>
+    <linearGradient id="hairS" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#5d4438"/>
+      <stop offset="100%" stop-color="#32231c"/>
+    </linearGradient>
+  </defs>
+  <!-- Head profile facing right -->
+  <path d="M26 48 C26 28, 40 16, 56 18 C70 20, 76 34, 76 48 C78 52, 79 56, 75 59 C74 68, 65 74, 52 74 C36 74, 26 64, 26 48 Z"
+        fill="url(#skinS)" stroke="#241a14" stroke-width="3.5" stroke-linejoin="round"/>
+  <!-- Eye -->
+  <ellipse cx="64" cy="49" rx="3.4" ry="4.8" fill="#241a14"/>
+  <circle cx="65.2" cy="47.3" r="1.3" fill="#ffffff"/>
+  <path d="M58 41 Q64 38 69 41" fill="none" stroke="#241a14" stroke-width="2.5" stroke-linecap="round"/>
+  <ellipse cx="59" cy="57" rx="4.5" ry="2.6" fill="#eb8d79" opacity="0.45"/>
+  <path d="M64 63 Q69 65 73 62" fill="none" stroke="#241a14" stroke-width="2.3" stroke-linecap="round"/>
+  <!-- Messy hair covering back & bangs -->
+  <path d="M22 52 C18 30, 32 13, 52 14 C68 15, 78 26, 77 38 C70 32, 62 34, 57 40 C51 34, 46 38, 44 48 C40 54, 34 62, 26 63 C22 60, 22 56, 22 52 Z"
+        fill="url(#hairS)" stroke="#241a14" stroke-width="3.5" stroke-linejoin="round"/>
+  <!-- Back ear -->
+  <ellipse cx="44" cy="54" rx="5.5" ry="7.5" fill="#e5af86" stroke="#241a14" stroke-width="3.2"/>
+  <!-- Top tufts -->
+  <path d="M35 19 L29 10 L43 15 L50 6 L57 15 L69 12 L64 21"
+        fill="#533d32" stroke="#241a14" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M33 27 Q47 21 60 25" fill="none" stroke="#856758" stroke-width="3" stroke-linecap="round" opacity="0.65"/>
+</svg>

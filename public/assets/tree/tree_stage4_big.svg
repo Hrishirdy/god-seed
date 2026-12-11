@@ -1,0 +1,77 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="280" height="280" viewBox="0 0 280 280">
+  <defs>
+    <linearGradient id="barkB" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#8c5a32"/>
+      <stop offset="60%" stop-color="#683e1f"/>
+      <stop offset="100%" stop-color="#482912"/>
+    </linearGradient>
+    <radialGradient id="canopyB1" cx="36%" cy="30%" r="72%">
+      <stop offset="0%" stop-color="#8be670"/>
+      <stop offset="56%" stop-color="#3e9a49"/>
+      <stop offset="100%" stop-color="#225f2f"/>
+    </radialGradient>
+    <radialGradient id="canopyB2" cx="40%" cy="28%" r="70%">
+      <stop offset="0%" stop-color="#a8ef86"/>
+      <stop offset="65%" stop-color="#4fb356"/>
+      <stop offset="100%" stop-color="#2d7a3a"/>
+    </radialGradient>
+  </defs>
+  <!-- Broad earthen mound & thick gnarled roots -->
+  <ellipse cx="140" cy="224" rx="76" ry="25" fill="#4f3622" stroke="#241a14" stroke-width="4"/>
+  <path d="M114 202 C88 214, 62 218, 46 230 L68 235 C86 226, 106 218, 124 212 Z"
+        fill="#683e1f" stroke="#241a14" stroke-width="3.6" stroke-linejoin="round"/>
+  <path d="M166 202 C192 214, 218 218, 234 230 L212 235 C194 226, 174 218, 156 212 Z"
+        fill="#683e1f" stroke="#241a14" stroke-width="3.6" stroke-linejoin="round"/>
+  <path d="M132 208 L125 236 L142 238 L145 208 Z" fill="#7a4c28" stroke="#241a14" stroke-width="3.2"/>
+  <!-- Sturdy trunk -->
+  <path d="M112 214 Q118 164 114 120 L166 120 Q162 164 168 214 Z"
+        fill="url(#barkB)" stroke="#241a14" stroke-width="4.5" stroke-linejoin="round"/>
+  <path d="M126 144 L125 186 M152 138 L153 190 M139 156 L140 198" stroke="#3f230f" stroke-width="3" stroke-linecap="round"/>
+  <ellipse cx="94" cy="221" rx="12" ry="5" fill="#6ab04c" stroke="#241a14" stroke-width="2.2"/>
+  <ellipse cx="186" cy="221" rx="12" ry="5" fill="#6ab04c" stroke="#241a14" stroke-width="2.2"/>
+
+  <!-- Lower lush foliage tier -->
+  <path d="M140 50
+           C172 48, 194 64, 202 78
+           C228 82, 246 106, 236 130
+           C242 150, 222 168, 192 164
+           C176 174, 156 174, 140 168
+           C124 174, 104 174, 88 164
+           C58 168, 38 150, 44 130
+           C34 106, 52 82, 78 78
+           C86 64, 108 48, 140 50 Z"
+        fill="url(#canopyB1)" stroke="#241a14" stroke-width="4.8" stroke-linejoin="round"/>
+  <!-- Deep under-canopy shadow -->
+  <path d="M56 142 C80 165, 200 165, 224 142 C210 168, 170 170, 140 166 C110 170, 70 168, 56 142 Z"
+        fill="#1e542a" opacity="0.55"/>
+
+  <!-- Upper sunlit crown tier -->
+  <path d="M140 20
+           C164 19, 182 32, 187 48
+           C204 54, 212 72, 202 88
+           C190 100, 166 102, 140 98
+           C114 102, 90 100, 78 88
+           C68 72, 76 54, 93 48
+           C98 32, 116 19, 140 20 Z"
+        fill="url(#canopyB2)" stroke="#241a14" stroke-width="4.2" stroke-linejoin="round"/>
+  <!-- Interior sunlit clusters & leafy curves -->
+  <ellipse cx="116" cy="52" rx="28" ry="18" fill="#b8f593" opacity="0.48"/>
+  <path d="M68 108 Q82 98 96 106 M184 104 Q198 96 212 106 M124 128 Q140 120 156 128"
+        fill="none" stroke="#225e2e" stroke-width="3" stroke-linecap="round" opacity="0.65"/>
+  <path d="M114 34 Q140 24 166 34" fill="none" stroke="#dbfcb8" stroke-width="4" stroke-linecap="round" opacity="0.8"/>
+
+  <!-- Glowing healing fruits nestled in boughs -->
+  <g>
+    <circle cx="88" cy="126" r="8.5" fill="#ff595e" stroke="#241a14" stroke-width="2.5"/>
+    <path d="M88 117 Q93 112 96 116" fill="none" stroke="#8ac926" stroke-width="2.5" stroke-linecap="round"/>
+    <circle cx="85.5" cy="123.5" r="2.6" fill="#ffd6d6"/>
+
+    <circle cx="192" cy="122" r="8.5" fill="#ff595e" stroke="#241a14" stroke-width="2.5"/>
+    <path d="M192 113 Q197 108 200 112" fill="none" stroke="#8ac926" stroke-width="2.5" stroke-linecap="round"/>
+    <circle cx="189.5" cy="119.5" r="2.6" fill="#ffd6d6"/>
+
+    <circle cx="140" cy="142" r="9" fill="#ff595e" stroke="#241a14" stroke-width="2.5"/>
+    <path d="M140 133 Q145 128 148 132" fill="none" stroke="#8ac926" stroke-width="2.5" stroke-linecap="round"/>
+    <circle cx="137.5" cy="139.5" r="2.7" fill="#ffd6d6"/>
+  </g>
+</svg>

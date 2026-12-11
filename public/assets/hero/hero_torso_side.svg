@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 96 96">
+  <defs>
+    <linearGradient id="vestS" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#96613a"/>
+      <stop offset="100%" stop-color="#693f22"/>
+    </linearGradient>
+    <linearGradient id="scarfS" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#62c376"/>
+      <stop offset="100%" stop-color="#357f48"/>
+    </linearGradient>
+  </defs>
+  <!-- Side tunic -->
+  <path d="M30 30 L64 30 L68 72 C68 76, 58 80, 48 80 C37 80, 28 76, 28 72 Z"
+        fill="#ebe2cb" stroke="#241a14" stroke-width="3.5" stroke-linejoin="round"/>
+  <!-- Vest side -->
+  <path d="M29 28 L59 29 L62 64 L29 64 Z" fill="url(#vestS)" stroke="#241a14" stroke-width="3.3" stroke-linejoin="round"/>
+  <!-- Belt -->
+  <rect x="29" y="61" width="38" height="9" rx="3" fill="#462b19" stroke="#241a14" stroke-width="2.8"/>
+  <rect x="57" y="60" width="9" height="11" rx="2" fill="#f4c95d" stroke="#241a14" stroke-width="2.4"/>
+  <!-- Scarf collar -->
+  <path d="M28 26 Q48 35 66 28 Q67 36 60 40 Q45 43 30 38 Q25 33 28 26 Z"
+        fill="url(#scarfS)" stroke="#241a14" stroke-width="3.2" stroke-linejoin="round"/>
+</svg>

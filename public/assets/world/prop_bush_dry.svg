@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="76" height="64" viewBox="0 0 76 64">
+  <ellipse cx="38" cy="52" rx="27" ry="8" fill="#000000" opacity="0.24"/>
+  <!-- Dry scraggly bramble bush -->
+  <path d="M18 48 C14 34, 24 22, 38 22 C52 22, 62 34, 58 48 C48 53, 28 53, 18 48 Z"
+        fill="#6b5845" stroke="#241a14" stroke-width="3.2" stroke-linejoin="round"/>
+  <path d="M24 44 L16 26 M36 40 L34 16 M48 42 L58 24 M30 32 L24 20 M44 30 L51 19"
+        fill="none" stroke="#3d2c1e" stroke-width="2.8" stroke-linecap="round"/>
+  <ellipse cx="30" cy="30" rx="8" ry="5" fill="#826c56" opacity="0.65"/>
+</svg>

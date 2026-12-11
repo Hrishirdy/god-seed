@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="110" height="120" viewBox="0 0 110 120">
+  <ellipse cx="55" cy="105" rx="30" ry="9" fill="#000000" opacity="0.25"/>
+  <!-- Gnarled dead dry tree with tapered organic branches -->
+  <path d="M43 103
+           Q46 80 44 62
+           C36 52, 26 42, 18 33
+           Q23 30 28 34
+           Q34 40 42 46
+           L39 27
+           Q44 25 47 30
+           L51 44
+           L55 17
+           Q60 17 61 23
+           L59 46
+           C69 38, 78 30, 89 23
+           Q91 28 86 33
+           C77 41, 69 49, 64 59
+           Q63 80 68 103 Z"
+        fill="#6b5645" stroke="#241a14" stroke-width="3.4" stroke-linejoin="round"/>
+  <path d="M51 66 L51 94 M59 62 L60 90" stroke="#453427" stroke-width="2.4" stroke-linecap="round"/>
+</svg>

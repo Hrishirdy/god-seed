@@ -2,7 +2,9 @@ import Phaser from 'phaser';
 import { GAME_CONFIG } from '../config.js';
 
 /**
- * Monster entity with simple geometric placeholder shapes and knockback support.
+ * Monster entity rendered with Mudling (imp) and Fang (brute) SVG sprites.
+ * Preserves exact stats, hitboxes, knockback, and AI while animating spawn,
+ * move, attack, hit, and root-slow visuals.
  */
 export class Monster {
   constructor(scene, x, y, typeKey, stageNumber) {
@@ -16,7 +18,7 @@ export class Monster {
       GAME_CONFIG.MONSTERS.STAGE_MULTIPLIERS[stageNumber] ||
       GAME_CONFIG.MONSTERS.STAGE_MULTIPLIERS[1];
 
-    this.name = base.name;
+    this.name = typeKey === 'brute' ? 'Fang' : 'Mudling';
     this.radius = base.radius;
     this.maxHp = Math.round(base.hp * mult.hp);
     this.hp = this.maxHp;
@@ -24,9 +26,8 @@ export class Monster {
     this.damage = Math.round(base.damage * mult.damage);
     this.attackCooldownMs = base.attackCooldownMs;
     this.coinDrop = base.coinDrop;
-    this.color = base.color;
+    this.color = typeKey === 'brute' ? 0x4e4066 : 0x7a5236;
 
-    // Target either the tree or the player
     this.primaryTarget = Math.random() < 0.55 ? 'tree' : 'player';
     this.attackTimer = 0;
     this.hitFlashTimer = 0;
@@ -35,51 +36,62 @@ export class Monster {
     this.slowFactor = 1;
     this.alive = true;
 
-    this.container = scene.add.container(x, y);
-    this.gfx = scene.add.graphics();
-    this.hpBar = scene.add.graphics();
-    this.container.add([this.gfx, this.hpBar]);
-    this.container.setDepth(18);
+    // Animation state
+    this.animTime = Phaser.Math.FloatBetween(0, 6);
+    this.spawnTimer = 300;
+    this.attackAnimTimer = 0;
+    this.attackAnimAngle = 0;
 
+    this.container = scene.add.container(x, y).setDepth(18);
+    this.shadowGfx = scene.add.graphics();
+    this.slowRingGfx = scene.add.graphics();
+
+    const textureKey = typeKey === 'brute' ? 'monster_fang' : 'monster_mudling';
+    this.baseScale = typeKey === 'brute' ? 0.54 : 0.48;
+    this.sprite = scene.add
+      .image(0, -2, textureKey)
+      .setScale(this.baseScale * 0.2)
+      .setAlpha(0);
+
+    this.hpBar = scene.add.graphics();
+    this.container.add([this.shadowGfx, this.slowRingGfx, this.sprite, this.hpBar]);
+
+    this.playSpawnSplash();
     this.redraw();
   }
 
+  playSpawnSplash() {
+    const ring = this.scene.add.circle(this.x, this.y + 4, 8, 0x8be0ff, 0).setDepth(17);
+    ring.setStrokeStyle(2.5, this.typeKey === 'brute' ? 0x9b72cf : 0x7ec8e3, 0.85);
+    this.scene.tweens.add({
+      targets: ring,
+      scale: 3.2,
+      alpha: 0,
+      duration: 360,
+      ease: 'Cubic.easeOut',
+      onComplete: () => ring.destroy(),
+    });
+  }
+
   redraw() {
-    const g = this.gfx;
-    g.clear();
+    const sh = this.shadowGfx;
+    sh.clear();
+    sh.fillStyle(0x000000, 0.3);
+    sh.fillEllipse(0, this.radius * 0.85, this.radius * 2.1, this.radius * 0.85);
 
-    // Shadow
-    g.fillStyle(0x000000, 0.28);
-    g.fillEllipse(0, this.radius * 0.75, this.radius * 1.7, this.radius * 0.7);
-
-    const fill = this.hitFlashTimer > 0 ? 0xffffff : this.color;
-
-    if (this.typeKey === 'brute') {
-      // Diamond/hexagon-like heavy shape
-      g.fillStyle(fill, 1);
-      g.fillRect(-this.radius, -this.radius, this.radius * 2, this.radius * 2);
-      g.lineStyle(2.5, 0x241318, 1);
-      g.strokeRect(-this.radius, -this.radius, this.radius * 2, this.radius * 2);
-    } else {
-      // Ash Imp: circle with horns
-      g.fillStyle(fill, 1);
-      g.fillCircle(0, 0, this.radius);
-      g.lineStyle(2, 0x241318, 1);
-      g.strokeCircle(0, 0, this.radius);
-      g.fillStyle(0xffc048, 1);
-      g.fillTriangle(-6, -this.radius + 2, -2, -this.radius - 6, 1, -this.radius + 2);
-      g.fillTriangle(6, -this.radius + 2, 2, -this.radius - 6, -1, -this.radius + 2);
+    const sr = this.slowRingGfx;
+    sr.clear();
+    if (this.slowFactor < 1) {
+      sr.lineStyle(2.2, 0x8bc34a, 0.9);
+      sr.strokeCircle(0, 2, this.radius + 5);
     }
 
-    // Small eyes
-    g.fillStyle(0xfff3b0, 1);
-    g.fillCircle(-4, -2, 2.2);
-    g.fillCircle(4, -2, 2.2);
-
-    // Root-slow indicator ring when caught in Stage 3+ roots
-    if (this.slowFactor < 1) {
-      g.lineStyle(2, 0x8bc34a, 0.9);
-      g.strokeCircle(0, 0, this.radius + 4);
+    if (this.hitFlashTimer > 0) {
+      this.sprite.setTintFill(0xffffff);
+    } else if (this.slowFactor < 1) {
+      this.sprite.setTint(0xbce8a8);
+    } else {
+      this.sprite.clearTint();
     }
 
     this.redrawHpBar();
@@ -90,25 +102,24 @@ export class Monster {
     bar.clear();
     if (this.hp >= this.maxHp) return;
 
-    const w = this.radius * 2.2;
-    const h = 5;
+    const w = this.radius * 2.4;
+    const h = 6;
     const bx = -w / 2;
-    const by = -this.radius - 13;
+    const by = -this.radius - 18;
     const ratio = Phaser.Math.Clamp(this.hp / this.maxHp, 0, 1);
 
-    bar.fillStyle(0x1a1512, 0.9);
-    bar.fillRect(bx, by, w, h);
+    bar.fillStyle(0x21140c, 0.92);
+    bar.fillRoundedRect(bx, by, w, h, 3);
     bar.fillStyle(0xff595e, 1);
-    bar.fillRect(bx + 1, by + 1, Math.max(1, (w - 2) * ratio), h - 2);
+    bar.fillRoundedRect(bx + 1, by + 1, Math.max(1, (w - 2) * ratio), h - 2, 2);
   }
 
   takeDamage(amount, knockX = 0, knockY = 0) {
     if (!this.alive) return false;
     this.hp = Math.max(0, this.hp - amount);
-    this.hitFlashTimer = 110;
+    this.hitFlashTimer = 115;
     this.knockVx = knockX;
     this.knockVy = knockY;
-    // Aggro briefly onto player when struck
     this.primaryTarget = 'player';
     this.redraw();
 
@@ -117,6 +128,64 @@ export class Monster {
       return true;
     }
     return false;
+  }
+
+  playAttackAnim(targetX, targetY) {
+    this.attackAnimTimer = 180;
+    this.attackAnimAngle = Math.atan2(targetY - this.y, targetX - this.x);
+  }
+
+  updateAnimations(dt, targetX) {
+    this.animTime += dt;
+
+    // Flip horizontally toward target
+    this.sprite.setFlipX(targetX < this.x);
+
+    // Spawn pop-in
+    if (this.spawnTimer > 0) {
+      this.spawnTimer = Math.max(0, this.spawnTimer - dt * 1000);
+      const p = 1 - this.spawnTimer / 300;
+      const overshoot = p < 0.7 ? Phaser.Math.Linear(0.2, 1.15, p / 0.7) : Phaser.Math.Linear(1.15, 1.0, (p - 0.7) / 0.3);
+      this.sprite.setScale(this.baseScale * overshoot);
+      this.sprite.setAlpha(Math.min(1, p * 1.4));
+      return;
+    }
+
+    this.sprite.setAlpha(1);
+
+    // Attack lunge animation
+    if (this.attackAnimTimer > 0) {
+      this.attackAnimTimer = Math.max(0, this.attackAnimTimer - dt * 1000);
+      const p = 1 - this.attackAnimTimer / 180;
+      const lunge = Math.sin(p * Math.PI);
+      this.sprite.setPosition(
+        Math.cos(this.attackAnimAngle) * 8 * lunge,
+        -2 + Math.sin(this.attackAnimAngle) * 8 * lunge
+      );
+      this.sprite.setScale(this.baseScale * (1 + 0.16 * lunge), this.baseScale * (1 - 0.08 * lunge));
+      return;
+    }
+
+    // Hit squash
+    if (this.hitFlashTimer > 0) {
+      this.sprite.setPosition(0, -2);
+      this.sprite.setScale(this.baseScale * 1.22, this.baseScale * 0.8);
+      return;
+    }
+
+    // Move cycle (Mudling squishy hop vs Fang shadow float)
+    if (this.typeKey === 'brute') {
+      const hover = Math.sin(this.animTime * 5.2) * 3.5;
+      this.sprite.setPosition(0, -4 + hover);
+      this.sprite.setAngle(Math.sin(this.animTime * 4.2) * 6);
+      this.sprite.setScale(this.baseScale, this.baseScale * (1 + Math.sin(this.animTime * 5.2) * 0.04));
+    } else {
+      const hop = Math.abs(Math.sin(this.animTime * 7.5));
+      const sq = Math.sin(this.animTime * 7.5);
+      this.sprite.setPosition(0, -2 - hop * 5);
+      this.sprite.setAngle(sq * 4);
+      this.sprite.setScale(this.baseScale * (1 - hop * 0.08), this.baseScale * (1 + hop * 0.1));
+    }
   }
 
   update(dt, player, tree, lakeCollider) {
@@ -130,7 +199,6 @@ export class Monster {
       if (this.hitFlashTimer === 0) this.redraw();
     }
 
-    // Choose target: attack player if very close, otherwise follow primaryTarget
     const distPlayer = Phaser.Math.Distance.Between(this.x, this.y, player.x, player.y);
     const distTree = Phaser.Math.Distance.Between(this.x, this.y, tree.x, tree.y);
     const usePlayer = this.primaryTarget === 'player' || distPlayer < 75;
@@ -150,6 +218,7 @@ export class Monster {
       vy = (dy / Math.max(1, dist)) * speed;
     } else if (this.attackTimer <= 0) {
       this.attackTimer = this.attackCooldownMs;
+      this.playAttackAnim(target.x, target.y);
       if (usePlayer) {
         this.scene.damagePlayer(this.damage, this.x, this.y);
       } else {
@@ -157,13 +226,11 @@ export class Monster {
       }
     }
 
-    // Apply movement + decaying knockback
     this.x += (vx + this.knockVx) * dt;
     this.y += (vy + this.knockVy) * dt;
     this.knockVx *= Math.pow(0.0015, dt);
     this.knockVy *= Math.pow(0.0015, dt);
 
-    // Keep outside deep lake
     if (lakeCollider) {
       const ldx = this.x - lakeCollider.x;
       const ldy = this.y - lakeCollider.y;
@@ -177,13 +244,13 @@ export class Monster {
       }
     }
 
-    // Clamp to arena
     const pad = GAME_CONFIG.ARENA.PADDING + this.radius;
     const topPad = (GAME_CONFIG.ARENA.TOP_PADDING ?? pad) + this.radius;
     this.x = Phaser.Math.Clamp(this.x, pad, GAME_CONFIG.WIDTH - pad);
     this.y = Phaser.Math.Clamp(this.y, topPad, GAME_CONFIG.HEIGHT - pad);
 
     this.container.setPosition(this.x, this.y);
+    this.updateAnimations(dt, target.x);
   }
 
   destroy() {
