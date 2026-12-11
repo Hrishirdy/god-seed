@@ -1,11 +1,20 @@
 /**
- * Keyboard input manager for 3D God Seed.
- * Prevents Arrow keys, Space, and Tab from scrolling or moving browser focus,
- * and clears all held keys when the window loses focus or visibility.
+ * Keyboard & optional mouse-drag input manager for third-person 3D God Seed.
+ * ArrowUp/Down = forward/back, ArrowLeft/Right = turn hero yaw,
+ * Space = attack, E = water, Q/Shift = super power, Tab = shop, Esc = pause.
+ * Prevents Arrows, Space, and Tab from scrolling or shifting browser focus,
+ * and clears stuck inputs on window blur / visibilitychange.
  */
 export class InputManager {
-  constructor() {
+  constructor(dragElement = null) {
     this.held = new Set();
+    this.dragElement = dragElement;
+    this.isDragging = false;
+    this.lastPointerX = 0;
+    this.lastPointerY = 0;
+    this.mouseYaw = 0;
+    this.mousePitch = 0;
+
     this.listeners = {
       interact: [],
       attack: [],
@@ -44,20 +53,50 @@ export class InputManager {
       this.held.delete(e.code);
     };
 
+    this.onPointerDown = (e) => {
+      if (e.button !== 0) return;
+      this.isDragging = true;
+      this.lastPointerX = e.clientX;
+      this.lastPointerY = e.clientY;
+    };
+
+    this.onPointerMove = (e) => {
+      if (!this.isDragging) return;
+      const dx = e.clientX - this.lastPointerX;
+      const dy = e.clientY - this.lastPointerY;
+      this.lastPointerX = e.clientX;
+      this.lastPointerY = e.clientY;
+      this.mouseYaw = Math.max(-1.6, Math.min(1.6, this.mouseYaw - dx * 0.006));
+      this.mousePitch = Math.max(-0.22, Math.min(0.35, this.mousePitch + dy * 0.004));
+    };
+
+    this.onPointerUp = () => {
+      this.isDragging = false;
+    };
+
     this.clearAll = () => {
       this.held.clear();
+      this.isDragging = false;
     };
 
     this.onVisibility = () => {
       if (document.hidden) {
         this.held.clear();
+        this.isDragging = false;
       }
     };
 
     window.addEventListener('keydown', this.onKeyDown, { passive: false });
     window.addEventListener('keyup', this.onKeyUp);
     window.addEventListener('blur', this.clearAll);
+    window.addEventListener('pointerup', this.onPointerUp);
+    window.addEventListener('pointercancel', this.onPointerUp);
+    window.addEventListener('pointermove', this.onPointerMove);
     document.addEventListener('visibilitychange', this.onVisibility);
+
+    if (this.dragElement) {
+      this.dragElement.addEventListener('pointerdown', this.onPointerDown);
+    }
   }
 
   on(event, fn) {
@@ -73,23 +112,30 @@ export class InputManager {
   }
 
   /**
-   * Returns normalized { x, z } movement vector.
-   * ArrowUp is always -Z (away from camera).
+   * Tank/TPS axes:
+   * - forward: +1 (ArrowUp), -1 (ArrowDown)
+   * - turn: +1 (ArrowLeft, turns hero counter-clockwise/+Y), -1 (ArrowRight)
    */
-  getMoveVector() {
-    let x = 0;
-    let z = 0;
-    if (this.held.has('ArrowLeft')) x -= 1;
-    if (this.held.has('ArrowRight')) x += 1;
-    if (this.held.has('ArrowUp')) z -= 1;
-    if (this.held.has('ArrowDown')) z += 1;
+  getMoveAxes() {
+    const forward = (this.held.has('ArrowUp') ? 1 : 0) - (this.held.has('ArrowDown') ? 1 : 0);
+    const turn = (this.held.has('ArrowLeft') ? 1 : 0) - (this.held.has('ArrowRight') ? 1 : 0);
+    return { forward, turn };
+  }
 
-    if (x !== 0 && z !== 0) {
-      const inv = 1 / Math.SQRT2;
-      x *= inv;
-      z *= inv;
+  updateMouseLook(dt) {
+    // Gently recenter temporary mouse look when not actively dragging
+    if (!this.isDragging) {
+      const turnInput = this.held.has('ArrowLeft') || this.held.has('ArrowRight');
+      const recenterRate = turnInput ? 5.5 : 1.8;
+      this.mouseYaw *= Math.exp(-recenterRate * dt);
+      if (Math.abs(this.mouseYaw) < 0.003) this.mouseYaw = 0;
     }
-    return { x, z };
+  }
+
+  resetMouseLook() {
+    this.mouseYaw = 0;
+    this.mousePitch = 0;
+    this.isDragging = false;
   }
 
   isAttackHeld() {
@@ -100,7 +146,13 @@ export class InputManager {
     window.removeEventListener('keydown', this.onKeyDown);
     window.removeEventListener('keyup', this.onKeyUp);
     window.removeEventListener('blur', this.clearAll);
+    window.removeEventListener('pointerup', this.onPointerUp);
+    window.removeEventListener('pointercancel', this.onPointerUp);
+    window.removeEventListener('pointermove', this.onPointerMove);
     document.removeEventListener('visibilitychange', this.onVisibility);
+    if (this.dragElement) {
+      this.dragElement.removeEventListener('pointerdown', this.onPointerDown);
+    }
     this.held.clear();
   }
 }

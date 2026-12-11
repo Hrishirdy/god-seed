@@ -66,10 +66,31 @@ export class Overlay2D {
             <div class="currency-row">
               <span class="pill gold">🪙 <strong id="hud-coins">0</strong></span>
               <span class="pill fire">🔥 <strong id="hud-aura">0</strong></span>
-              <button id="btn-hud-mute" class="mini-btn" type="button">SFX ON</button>
+              <button id="btn-hud-mute" class="mini-btn" type="button">AUDIO ON</button>
               <button id="btn-hud-pause" class="mini-btn" type="button">Pause</button>
             </div>
           </div>
+        </div>
+
+        <div id="hud-buffs" class="buff-stack"></div>
+
+        <div id="tps-compass" class="tps-compass">
+          <div class="compass-center-mark"></div>
+          <div id="compass-tree" class="compass-marker tree">🌳 0m</div>
+          <div id="compass-lake" class="compass-marker lake">💧 0m</div>
+        </div>
+
+        <div id="tps-crosshair" class="tps-crosshair">
+          <div class="ch-tick ch-top"></div>
+          <div class="ch-tick ch-bot"></div>
+          <div class="ch-tick ch-left"></div>
+          <div class="ch-tick ch-right"></div>
+          <div class="ch-dot"></div>
+        </div>
+
+        <div class="minimap-wrap">
+          <canvas id="minimap-canvas" width="118" height="118"></canvas>
+          <span class="minimap-n">N</span>
         </div>
 
         <div id="boss-banner" class="boss-banner hidden">
@@ -83,6 +104,24 @@ export class Overlay2D {
         <div id="hud-prompt" class="prompt-pill hidden">Press E — Collect Water</div>
         <div id="hud-toast" class="toast-pill hidden"></div>
 
+        <div id="cinematic-banner" class="cinematic-banner hidden">
+          <div id="cinematic-title" class="cinematic-title"></div>
+          <div id="cinematic-sub" class="cinematic-sub"></div>
+        </div>
+
+        <div id="tutorial-card" class="tutorial-card hidden">
+          <div class="tutorial-head">
+            <span>🌱 FIRST STEPS</span>
+            <button id="btn-tutorial-close" class="mini-btn" type="button" style="padding:1px 6px;">OK</button>
+          </div>
+          <div class="tutorial-list">
+            1. Turn/walk to blue Lake, press <b>E</b> to fill water.<br />
+            2. Walk to the Seed &amp; press <b>E</b> to pour.<br />
+            3. Attack monsters with <b>Space</b> &amp; Nova <b>Q</b>.<br />
+            4. Press <b>Tab</b> for Shop upgrades!
+          </div>
+        </div>
+
         <div class="hud-bottom">
           <div class="wood-card bot-card" style="display:flex;align-items:center;gap:8px;min-width:215px;">
             <img id="hud-vessel-img" src="/assets/hero/vessel_spoon.svg" width="24" height="24" alt="" />
@@ -93,7 +132,7 @@ export class Overlay2D {
           </div>
 
           <div class="bot-hints">
-            Arrows: Move &nbsp;•&nbsp; Space: Attack &nbsp;•&nbsp; E: Water &nbsp;•&nbsp; Q/Shift: Super &nbsp;•&nbsp; Tab: Shop &nbsp;•&nbsp; Esc: Pause
+            Up/Down: Walk &nbsp;•&nbsp; Left/Right: Turn &nbsp;•&nbsp; Drag Mouse: Look &nbsp;•&nbsp; Space: Attack &nbsp;•&nbsp; E: Water &nbsp;•&nbsp; Q: Super &nbsp;•&nbsp; Tab: Shop
           </div>
 
           <div class="wood-card bot-card right" style="display:flex;align-items:center;gap:8px;">
@@ -112,12 +151,12 @@ export class Overlay2D {
           <p class="subtitle">Small Beginnings — Nurture One Tiny Seed Into the Glowing God Tree</p>
 
           <div class="controls-grid">
-            <div class="ctrl-item"><strong>Arrow Keys</strong><span>Move (Up = away from camera)</span></div>
-            <div class="ctrl-item"><strong>Space</strong><span>Attack (auto-aims nearby)</span></div>
+            <div class="ctrl-item"><strong>Arrow Keys</strong><span>Up/Down = Walk, Left/Right = Turn</span></div>
+            <div class="ctrl-item"><strong>Mouse Drag</strong><span>Look around over shoulder</span></div>
+            <div class="ctrl-item"><strong>Space</strong><span>Attack / Shoot crosshair</span></div>
             <div class="ctrl-item"><strong>E</strong><span>Fill at Lake / Pour on Tree</span></div>
             <div class="ctrl-item"><strong>Q / Shift</strong><span>Super Power (uses Stamina)</span></div>
-            <div class="ctrl-item"><strong>Tab</strong><span>Open Upgrade Shop</span></div>
-            <div class="ctrl-item"><strong>Esc / M</strong><span>Pause &nbsp;•&nbsp; Mute Sound</span></div>
+            <div class="ctrl-item"><strong>Tab / Esc</strong><span>Shop &nbsp;•&nbsp; Pause / Mute [M]</span></div>
           </div>
 
           <button id="btn-start" class="wood-btn primary" type="button">PLANT THE SEED</button>
@@ -168,6 +207,34 @@ export class Overlay2D {
           <button id="btn-end-restart" class="wood-btn primary" type="button">RESTART</button>
         </div>
       </div>
+
+      <div id="buff-choice-screen" class="modal-backdrop hidden">
+        <div class="wood-modal buff-choice-modal">
+          <div class="badge-seed" id="buff-choice-boss">BOSS VANQUISHED!</div>
+          <h2 style="margin-bottom:6px;">CHOOSE YOUR BLESSING</h2>
+          <p class="subtitle" style="margin-bottom:8px;">Pick one buff reward (Boss also dropped Fire Aura):</p>
+          <div class="buff-choice-grid">
+            <button id="btn-buff-heart" class="choice-card heart" type="button">
+              <span class="choice-icon">🍏</span>
+              <span class="choice-title" style="color:#52d17c;">Heart Fruit</span>
+              <span class="choice-desc">Restores 25% of Max Health immediately</span>
+              <span class="choice-key">Press [1] or Click</span>
+            </button>
+            <button id="btn-buff-rage" class="choice-card rage" type="button">
+              <span class="choice-icon">🔥</span>
+              <span class="choice-title" style="color:#ff6b81;">Rage Orb</span>
+              <span class="choice-desc">Double weapon &amp; Nova damage for 15s</span>
+              <span class="choice-key">Press [2] or Click</span>
+            </button>
+            <button id="btn-buff-swift" class="choice-card swift" type="button">
+              <span class="choice-icon">💨</span>
+              <span class="choice-title" style="color:#4cc9f0;">Swift Wind</span>
+              <span class="choice-desc">+30% move speed &amp; faster water carry for 15s</span>
+              <span class="choice-key">Press [3] or Click</span>
+            </button>
+          </div>
+        </div>
+      </div>
     `;
   }
 
@@ -178,6 +245,9 @@ export class Overlay2D {
     this.shopScreen = this.root.querySelector('#shop-screen');
     this.pauseScreen = this.root.querySelector('#pause-screen');
     this.endScreen = this.root.querySelector('#end-screen');
+    this.buffChoiceScreen = this.root.querySelector('#buff-choice-screen');
+    this.buffChoiceBossEl = this.root.querySelector('#buff-choice-boss');
+    this.buffsStackEl = this.root.querySelector('#hud-buffs');
 
     this.heroHpTxt = this.root.querySelector('#hud-hero-hp-txt');
     this.heroHpFill = this.root.querySelector('#hud-hero-hp-fill');
@@ -210,7 +280,19 @@ export class Overlay2D {
     this.endRestartBtn = this.root.querySelector('#btn-end-restart');
     this.promptEl = this.root.querySelector('#hud-prompt');
     this.toastEl = this.root.querySelector('#hud-toast');
+    this.cinematicEl = this.root.querySelector('#cinematic-banner');
+    this.cinematicTitleEl = this.root.querySelector('#cinematic-title');
+    this.cinematicSubEl = this.root.querySelector('#cinematic-sub');
+    this.tutorialCardEl = this.root.querySelector('#tutorial-card');
+    this.compassTreeEl = this.root.querySelector('#compass-tree');
+    this.compassLakeEl = this.root.querySelector('#compass-lake');
+    this.crosshairEl = this.root.querySelector('#tps-crosshair');
+    this.minimapCanvas = this.root.querySelector('#minimap-canvas');
+    this.minimapCtx = this.minimapCanvas?.getContext('2d') || null;
     this.toastTimer = null;
+    this.cinematicTimer = null;
+    this.tutorialTimer = null;
+    this.crosshairTimer = null;
   }
 
   bindButtons() {
@@ -224,6 +306,10 @@ export class Overlay2D {
     this.root.querySelector('#btn-pause-shop').addEventListener('click', () => this.callbacks.onToggleShop?.(true));
     this.root.querySelector('#btn-restart').addEventListener('click', () => this.callbacks.onRestart?.());
     this.endRestartBtn.addEventListener('click', () => this.callbacks.onRestart?.());
+    this.root.querySelector('#btn-buff-heart').addEventListener('click', () => this.callbacks.onChooseBuff?.('heart'));
+    this.root.querySelector('#btn-buff-rage').addEventListener('click', () => this.callbacks.onChooseBuff?.('rage'));
+    this.root.querySelector('#btn-buff-swift').addEventListener('click', () => this.callbacks.onChooseBuff?.('swift'));
+    this.root.querySelector('#btn-tutorial-close').addEventListener('click', () => this.hideTutorial());
   }
 
   showStartScreen() {
@@ -265,7 +351,7 @@ export class Overlay2D {
       const label = isEquipped ? 'EQUIPPED' : isOwned ? 'OWNED' : canBuy ? 'BUY' : '🔒 LOCKED';
 
       const card = document.createElement('div');
-      card.className = `shop-card ${state === 'equipped' ? 'equipped' : state === 'locked' ? 'locked' : ''}`;
+      card.className = `shop-card ${state === 'equipped' ? 'equipped' : state === 'locked' ? 'locked' : 'affordable'}`;
       card.innerHTML = `
         <div class="shop-icon-box"><img src="${VESSEL_ICONS[item.id]}" alt="" /></div>
         <div class="shop-info">
@@ -276,6 +362,7 @@ export class Overlay2D {
         <button class="shop-action-btn ${state === 'owned' ? 'equipped' : state}" ${state === 'buy' ? '' : 'disabled'}>${label}</button>
       `;
       if (state === 'buy') {
+        card.addEventListener('mouseenter', () => this.callbacks.onShopHover?.());
         card.querySelector('button').addEventListener('click', () => this.callbacks.onBuyWater?.(idx));
       }
       this.shopWaterList.appendChild(card);
@@ -291,7 +378,7 @@ export class Overlay2D {
       const label = isEquipped ? 'EQUIPPED' : isOwned ? 'EQUIP' : canBuy ? 'BUY' : '🔒 LOCKED';
 
       const card = document.createElement('div');
-      card.className = `shop-card ${state === 'equipped' ? 'equipped' : state === 'locked' ? 'locked' : ''}`;
+      card.className = `shop-card ${state === 'equipped' ? 'equipped' : state === 'locked' ? 'locked' : 'affordable'}`;
       card.innerHTML = `
         <div class="shop-icon-box"><img src="${WEAPON_ICONS[item.id]}" alt="" /></div>
         <div class="shop-info">
@@ -302,6 +389,7 @@ export class Overlay2D {
         <button class="shop-action-btn ${state}" ${state === 'buy' || state === 'equip' ? '' : 'disabled'}>${label}</button>
       `;
       if (state === 'buy' || state === 'equip') {
+        card.addEventListener('mouseenter', () => this.callbacks.onShopHover?.());
         card.querySelector('button').addEventListener('click', () => this.callbacks.onBuyWeapon?.(idx));
       }
       this.shopWeaponList.appendChild(card);
@@ -336,7 +424,7 @@ export class Overlay2D {
 
     this.coinsEl.textContent = `${s.coins}`;
     this.auraEl.textContent = `${s.aura}`;
-    this.muteBtn.textContent = s.muted ? 'SFX OFF' : 'SFX ON';
+    this.muteBtn.textContent = s.muted ? 'MUTED' : 'AUDIO ON';
 
     const vKey = s.waterName.toLowerCase();
     if (VESSEL_ICONS[vKey]) this.vesselImg.src = VESSEL_ICONS[vKey];
@@ -360,6 +448,82 @@ export class Overlay2D {
       this.bossHpFill.style.width = `${Math.max(0, (s.boss.hp / Math.max(1, s.boss.maxHp)) * 100)}%`;
     } else {
       this.bossBanner.classList.add('hidden');
+    }
+
+    if (this.buffsStackEl) {
+      const b = s.buffs || {};
+      const cards = [];
+      if (b.rage > 0) {
+        const pct = Math.max(0, Math.min(100, (b.rage / Math.max(1, b.rageMax || 15)) * 100));
+        cards.push(`
+          <div class="buff-card rage">
+            <div class="buff-card-top">
+              <span class="b-name">🔥 Rage Orb (2x)</span>
+              <span class="b-time">${b.rage.toFixed(1)}s</span>
+            </div>
+            <div class="buff-track"><div class="buff-fill rage" style="width:${pct}%"></div></div>
+          </div>
+        `);
+      }
+      if (b.swift > 0) {
+        const pct = Math.max(0, Math.min(100, (b.swift / Math.max(1, b.swiftMax || 15)) * 100));
+        cards.push(`
+          <div class="buff-card swift">
+            <div class="buff-card-top">
+              <span class="b-name">💨 Swift Wind (+30%)</span>
+              <span class="b-time">${b.swift.toFixed(1)}s</span>
+            </div>
+            <div class="buff-track"><div class="buff-fill swift" style="width:${pct}%"></div></div>
+          </div>
+        `);
+      }
+      this.buffsStackEl.innerHTML = cards.join('');
+    }
+  }
+
+  showBuffChoice(bossName) {
+    if (!this.buffChoiceScreen) return;
+    this.buffChoiceBossEl.textContent = `⚔️ ${bossName.toUpperCase()} VANQUISHED!`;
+    this.buffChoiceScreen.classList.remove('hidden');
+  }
+
+  hideBuffChoice() {
+    if (!this.buffChoiceScreen) return;
+    this.buffChoiceScreen.classList.add('hidden');
+  }
+
+  showCinematicBanner(kind, title, sub = '', durationMs = 2400) {
+    if (!this.cinematicEl) return;
+    this.cinematicEl.className = `cinematic-banner ${kind}`;
+    this.cinematicTitleEl.textContent = title;
+    this.cinematicSubEl.textContent = sub;
+    if (this.cinematicTimer) clearTimeout(this.cinematicTimer);
+    this.cinematicTimer = setTimeout(() => {
+      this.cinematicEl.classList.add('hidden');
+    }, durationMs);
+  }
+
+  hideCinematicBanner() {
+    if (this.cinematicTimer) {
+      clearTimeout(this.cinematicTimer);
+      this.cinematicTimer = null;
+    }
+    this.cinematicEl?.classList.add('hidden');
+  }
+
+  showTutorial(durationMs = 9500) {
+    if (!this.tutorialCardEl) return;
+    this.tutorialCardEl.classList.remove('hidden');
+    if (this.tutorialTimer) clearTimeout(this.tutorialTimer);
+    this.tutorialTimer = setTimeout(() => this.hideTutorial(), durationMs);
+  }
+
+  hideTutorial() {
+    if (!this.tutorialCardEl) return;
+    this.tutorialCardEl.classList.add('hidden');
+    if (this.tutorialTimer) {
+      clearTimeout(this.tutorialTimer);
+      this.tutorialTimer = null;
     }
   }
 
@@ -390,6 +554,136 @@ export class Overlay2D {
     this.toastTimer = setTimeout(() => {
       this.toastEl.classList.add('hidden');
     }, 1800);
+  }
+
+  pulseCrosshair() {
+    if (!this.crosshairEl) return;
+    this.crosshairEl.classList.add('pulse');
+    if (this.crosshairTimer) clearTimeout(this.crosshairTimer);
+    this.crosshairTimer = setTimeout(() => this.crosshairEl.classList.remove('pulse'), 110);
+  }
+
+  updateCompassAndMinimap(nav) {
+    if (!nav) return;
+    const placeMarker = (el, icon, tx, tz) => {
+      if (!el) return;
+      const dx = tx - nav.heroX;
+      const dz = tz - nav.heroZ;
+      const dist = Math.round(Math.hypot(dx, dz));
+      const bearing = Math.atan2(dx, dz);
+      let delta = bearing - nav.camYaw;
+      while (delta > Math.PI) delta -= Math.PI * 2;
+      while (delta < -Math.PI) delta += Math.PI * 2;
+      const clamped = Math.max(-1, Math.min(1, -delta / (Math.PI * 0.58)));
+      const pct = 50 + clamped * 40;
+      const prefix = clamped <= -0.96 ? '◀ ' : '';
+      const suffix = clamped >= 0.96 ? ' ▶' : '';
+      el.style.left = `${pct}%`;
+      el.textContent = `${prefix}${icon} ${dist}m${suffix}`;
+    };
+
+    placeMarker(this.compassTreeEl, '🌳', nav.treeX, nav.treeZ);
+    placeMarker(this.compassLakeEl, '💧', nav.lakeX, nav.lakeZ);
+
+    const ctx = this.minimapCtx;
+    if (!ctx) return;
+    const w = this.minimapCanvas.width;
+    const h = this.minimapCanvas.height;
+    const cx = w / 2;
+    const cy = h / 2;
+    const scale = (w * 0.45) / nav.islandRadius;
+
+    ctx.clearRect(0, 0, w, h);
+
+    // Island ground fill (North = -Z up, East = +X right)
+    ctx.beginPath();
+    ctx.arc(cx, cy, nav.islandRadius * scale, 0, Math.PI * 2);
+    ctx.fillStyle = nav.stageNumber >= 3 ? '#2c5e36' : '#4a4138';
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = '#7d6e5a';
+    ctx.stroke();
+
+    // Lake ellipse
+    ctx.beginPath();
+    ctx.ellipse(
+      cx + nav.lakeX * scale,
+      cy + nav.lakeZ * scale,
+      nav.lakeRx * scale,
+      nav.lakeRz * scale,
+      0,
+      0,
+      Math.PI * 2
+    );
+    ctx.fillStyle = '#2579a8';
+    ctx.fill();
+
+    // Rocks
+    ctx.fillStyle = '#8b8378';
+    for (const r of nav.rocks || []) {
+      ctx.beginPath();
+      ctx.arc(cx + r.x * scale, cy + r.z * scale, Math.max(2, r.radius * scale), 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Center Tree beacon
+    const trX = cx + nav.treeX * scale;
+    const trY = cy + nav.treeZ * scale;
+    ctx.beginPath();
+    ctx.arc(trX, trY, 5.2, 0, Math.PI * 2);
+    ctx.fillStyle = nav.stageNumber >= 5 ? '#ffd166' : '#6fd464';
+    ctx.fill();
+    ctx.strokeStyle = '#1b3b1f';
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+
+    // Pickups
+    for (const p of nav.pickups || []) {
+      ctx.beginPath();
+      ctx.arc(cx + p.x * scale, cy + p.z * scale, 2.1, 0, Math.PI * 2);
+      ctx.fillStyle =
+        p.type === 'aura' ? '#ff9f43' : p.type === 'fruit' || p.type === 'heart' ? '#52d17c' : p.type === 'rage' ? '#ff595e' : p.type === 'swift' ? '#4cc9f0' : '#ffd166';
+      ctx.fill();
+    }
+
+    // Monsters & Boss
+    for (const m of nav.monsters || []) {
+      ctx.beginPath();
+      ctx.arc(cx + m.x * scale, cy + m.z * scale, m.isBoss ? 4.5 : 2.5, 0, Math.PI * 2);
+      ctx.fillStyle = m.isBoss ? '#ff3b3b' : '#f39c12';
+      ctx.fill();
+    }
+
+    // Hero camera cone + directional chevron (Note: forward = (sin(yaw), cos(yaw)) in XZ -> in canvas +Z is down, +X is right)
+    const hx = cx + nav.heroX * scale;
+    const hy = cy + nav.heroZ * scale;
+    const fwdDx = Math.sin(nav.camYaw);
+    const fwdDy = Math.cos(nav.camYaw);
+    const camCanvasAngle = Math.atan2(fwdDy, fwdDx);
+
+    ctx.save();
+    ctx.translate(hx, hy);
+    ctx.rotate(camCanvasAngle);
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.arc(0, 0, 18, -0.45, 0.45);
+    ctx.closePath();
+    ctx.fillStyle = 'rgba(255, 243, 161, 0.22)';
+    ctx.fill();
+
+    // Hero directional arrow
+    const hFwdDx = Math.sin(nav.heroFacing);
+    const hFwdDy = Math.cos(nav.heroFacing);
+    ctx.rotate(Math.atan2(hFwdDy, hFwdDx) - camCanvasAngle);
+    ctx.beginPath();
+    ctx.moveTo(6, 0);
+    ctx.lineTo(-4, -3.5);
+    ctx.lineTo(-2.5, 0);
+    ctx.lineTo(-4, 3.5);
+    ctx.closePath();
+    ctx.fillStyle = '#ffffff';
+    ctx.fill();
+    ctx.restore();
   }
 
   showEndScreen(won, msg) {

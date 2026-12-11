@@ -17,15 +17,20 @@ export const WORLD_3D = {
   LAKE_RADIUS_Z: 7.4,
   LAKE_INTERACT_MARGIN: 2.1,
 
-  HERO_START: { x: -4.2, z: 1.6 },
+  HERO_START: { x: -4.2, z: 1.6, facing: Math.PI / 2 },
   HERO_RADIUS: GAME_CONFIG.PLAYER.RADIUS / 22, // ~0.73
   HERO_SPEED: GAME_CONFIG.PLAYER.SPEED / 22,   // ~10.45 units/s
+  HERO_TURN_SPEED: 3.15, // rad/sec for ArrowLeft / ArrowRight
 
   CAMERA: {
-    OFFSET_X: 0,
-    OFFSET_Y: 16.0,
-    OFFSET_Z: 15.0,
-    LOOK_AHEAD_Z: -1.2,
-    SMOOTHING: 7.5,
+    DISTANCE: 6.1,
+    HEIGHT_OFFSET: 1.48,
+    SHOULDER_OFFSET: 0.78,
+    PITCH_DEFAULT: 0.23,
+    PITCH_MIN: 0.04,
+    PITCH_MAX: 0.62,
+    MIN_DIST: 1.55,
+    LOOK_AHEAD: 16.0,
+    SMOOTHING: 11.5,
   },
 };

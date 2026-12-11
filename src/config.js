@@ -272,6 +272,37 @@ export const GAME_CONFIG = {
     },
   },
 
+  // Monster & Boss Buff pickups
+  BUFFS: {
+    DROP_CHANCE: 0.25,
+    SWIFT_SHARE: 0.28, // fraction of normal monster buff drops that roll Swift Wind
+    PICKUP_LIFETIME_MS: 10000,
+    HEART_FRUIT: {
+      id: 'heart',
+      name: 'Heart Fruit',
+      healFraction: 0.25,
+      color: 0x52d17c,
+      description: 'Restores 25% Max HP',
+    },
+    RAGE_ORB: {
+      id: 'rage',
+      name: 'Rage Orb',
+      damageMult: 2.0,
+      durationMs: 15000,
+      color: 0xff4757,
+      description: 'Double damage for 15s',
+    },
+    SWIFT_WIND: {
+      id: 'swift',
+      name: 'Swift Wind',
+      speedMult: 1.3,
+      waterCarryMult: 1.15,
+      durationMs: 15000,
+      color: 0x4cc9f0,
+      description: '+30% speed & faster water carry for 15s',
+    },
+  },
+
   // Victory rewards
   VICTORY: {
     WEALTH_COINS: 999,

@@ -159,12 +159,13 @@
         font-weight: 700;
       }
       .bot-hints {
-        font-size: 12px;
+        font-size: 11px;
+        white-space: nowrap;
         color: #f0e6d2;
-        background: rgba(24, 18, 14, 0.72);
-        border: 1px solid rgba(122, 84, 54, 0.5);
+        background: rgba(24, 18, 14, 0.78);
+        border: 1px solid rgba(122, 84, 54, 0.55);
         border-radius: 8px;
-        padding: 6px 12px;
+        padding: 5px 10px;
         text-shadow: 0 1px 2px #000;
       }
       .prompt-pill {
@@ -199,7 +200,7 @@
       .boss-banner {
         position: absolute;
         left: 50%;
-        top: 76px;
+        top: 112px;
         transform: translateX(-50%);
         width: 390px;
         background: linear-gradient(180deg, #54241b 0%, #3b1a14 100%);
@@ -207,6 +208,97 @@
         border-radius: 10px;
         padding: 6px 12px;
         box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5);
+      }
+      .tps-crosshair {
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        width: 26px;
+        height: 26px;
+        transform: translate(-50%, -50%);
+        pointer-events: none;
+        transition: transform 0.08s ease-out;
+      }
+      .tps-crosshair.pulse {
+        transform: translate(-50%, -50%) scale(1.38);
+      }
+      .tps-crosshair .ch-dot {
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        width: 4px;
+        height: 4px;
+        border-radius: 50%;
+        background: #fff7c2;
+        box-shadow: 0 0 4px #000, 0 0 6px #ffd166;
+        transform: translate(-50%, -50%);
+      }
+      .tps-crosshair .ch-tick {
+        position: absolute;
+        background: rgba(255, 247, 214, 0.92);
+        box-shadow: 0 0 3px #000;
+      }
+      .tps-crosshair .ch-top { left: 12px; top: 1px; width: 2px; height: 6px; }
+      .tps-crosshair .ch-bot { left: 12px; bottom: 1px; width: 2px; height: 6px; }
+      .tps-crosshair .ch-left { top: 12px; left: 1px; width: 6px; height: 2px; }
+      .tps-crosshair .ch-right { top: 12px; right: 1px; width: 6px; height: 2px; }
+      .tps-compass {
+        position: absolute;
+        left: 50%;
+        top: 82px;
+        transform: translateX(-50%);
+        width: 280px;
+        height: 24px;
+        background: rgba(34, 24, 16, 0.8);
+        border: 2px solid #21140c;
+        border-radius: 999px;
+        overflow: hidden;
+        box-shadow: 0 3px 10px rgba(0, 0, 0, 0.42);
+      }
+      .compass-center-mark {
+        position: absolute;
+        left: 50%;
+        top: 0;
+        bottom: 0;
+        width: 2px;
+        transform: translateX(-50%);
+        background: rgba(255, 224, 102, 0.55);
+      }
+      .compass-marker {
+        position: absolute;
+        top: 2px;
+        transform: translateX(-50%);
+        font-size: 11px;
+        font-weight: 700;
+        white-space: nowrap;
+        padding: 1px 6px;
+        border-radius: 999px;
+        text-shadow: 0 1px 2px #000;
+      }
+      .compass-marker.tree { color: #b8f2b6; background: rgba(46, 111, 64, 0.72); }
+      .compass-marker.lake { color: #90e0ef; background: rgba(25, 85, 128, 0.72); }
+      .minimap-wrap {
+        position: absolute;
+        left: 16px;
+        bottom: 70px;
+        width: 118px;
+        height: 118px;
+        border-radius: 50%;
+        border: 3px solid #21140c;
+        background: rgba(24, 20, 16, 0.84);
+        box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.65), 0 4px 12px rgba(0, 0, 0, 0.48);
+        overflow: hidden;
+      }
+      .minimap-n {
+        position: absolute;
+        top: 3px;
+        left: 50%;
+        transform: translateX(-50%);
+        font-size: 9px;
+        font-weight: 800;
+        color: #ffd166;
+        text-shadow: 0 1px 2px #000;
+        pointer-events: none;
       }
       .boss-bar-fill {
         height: 100%;
@@ -282,6 +374,82 @@
         border-radius: 10px;
         padding: 8px 10px;
         margin-bottom: 9px;
+        transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+      }
+      .shop-card:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.42);
+      }
+      .shop-card.affordable:hover {
+        border-color: #ffd166;
+      }
+      .cinematic-banner {
+        position: absolute;
+        left: 50%;
+        top: 158px;
+        transform: translateX(-50%);
+        padding: 10px 24px;
+        border-radius: 12px;
+        border: 3px solid #21140c;
+        text-align: center;
+        pointer-events: none;
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
+        animation: bannerPop 0.32s ease-out;
+      }
+      .cinematic-banner.wave {
+        background: linear-gradient(180deg, rgba(84, 52, 20, 0.94), rgba(52, 30, 12, 0.94));
+        border-color: #ffb703;
+      }
+      .cinematic-banner.boss {
+        background: linear-gradient(180deg, rgba(108, 24, 24, 0.95), rgba(62, 14, 14, 0.95));
+        border-color: #ff4757;
+      }
+      .cinematic-banner.evolve {
+        background: linear-gradient(180deg, rgba(36, 94, 48, 0.95), rgba(20, 56, 28, 0.95));
+        border-color: #8bf587;
+      }
+      .cinematic-title {
+        font-size: 18px;
+        font-weight: 800;
+        color: #ffd166;
+        text-shadow: 0 2px 0 #21140c;
+        letter-spacing: 0.6px;
+      }
+      .cinematic-sub {
+        font-size: 12px;
+        font-weight: 600;
+        color: #f7efd8;
+        margin-top: 2px;
+      }
+      @keyframes bannerPop {
+        0% { opacity: 0; transform: translate(-50%, -10px) scale(0.9); }
+        100% { opacity: 1; transform: translate(-50%, 0) scale(1); }
+      }
+      .tutorial-card {
+        pointer-events: auto;
+        position: absolute;
+        left: 16px;
+        top: 102px;
+        width: 248px;
+        background: linear-gradient(180deg, rgba(58, 39, 25, 0.94), rgba(36, 24, 15, 0.94));
+        border: 2px solid #8bc34a;
+        border-radius: 10px;
+        padding: 10px 12px;
+        box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5);
+      }
+      .tutorial-head {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        font-size: 12px;
+        font-weight: 800;
+        color: #b8f2b6;
+        margin-bottom: 5px;
+      }
+      .tutorial-list {
+        font-size: 11px;
+        line-height: 1.45;
+        color: #efe6d0;
       }
       .shop-card.equipped {
         background: #2c4732;
@@ -463,6 +631,96 @@
       .wood-btn.primary:hover { background: #62c370; }
       .wood-btn.danger { background: #9e3b33; }
       .wood-btn.danger:hover { background: #ba493f; }
+      .buff-stack {
+        position: absolute;
+        right: 16px;
+        top: 66px;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        width: 174px;
+        pointer-events: none;
+      }
+      .buff-card {
+        background: linear-gradient(180deg, #432e1e 0%, #2b1d12 100%);
+        border: 2px solid #21140c;
+        border-radius: 9px;
+        padding: 6px 9px;
+        box-shadow: 0 3px 10px rgba(0, 0, 0, 0.45);
+      }
+      .buff-card.rage { border-color: #ff4757; }
+      .buff-card.swift { border-color: #4cc9f0; }
+      .buff-card-top {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        font-size: 11px;
+        font-weight: 700;
+        margin-bottom: 4px;
+      }
+      .buff-card-top .b-name { color: #fff3d6; }
+      .buff-card-top .b-time { color: #ffd166; }
+      .buff-track {
+        height: 5px;
+        border-radius: 99px;
+        background: #1b120c;
+        overflow: hidden;
+      }
+      .buff-fill.rage { height: 100%; background: linear-gradient(90deg, #ff6b81, #ff4757); }
+      .buff-fill.swift { height: 100%; background: linear-gradient(90deg, #90e0ef, #00b4d8); }
+      .buff-choice-modal {
+        width: 660px;
+        max-width: 94vw;
+        text-align: center;
+        padding: 22px 24px;
+      }
+      .buff-choice-grid {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 12px;
+        margin-top: 14px;
+      }
+      .choice-card {
+        background: rgba(30, 19, 12, 0.82);
+        border: 3px solid #21140c;
+        border-radius: 12px;
+        padding: 14px 12px;
+        color: #f7efd8;
+        cursor: pointer;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 6px;
+        transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+      }
+      .choice-card:hover {
+        transform: translateY(-3px);
+        box-shadow: 0 6px 16px rgba(0, 0, 0, 0.5);
+      }
+      .choice-card.heart:hover { border-color: #52d17c; }
+      .choice-card.rage:hover { border-color: #ff4757; }
+      .choice-card.swift:hover { border-color: #4cc9f0; }
+      .choice-icon {
+        font-size: 28px;
+      }
+      .choice-title {
+        font-size: 15px;
+        font-weight: 800;
+      }
+      .choice-desc {
+        font-size: 12px;
+        color: #dfd4be;
+        line-height: 1.3;
+      }
+      .choice-key {
+        margin-top: 4px;
+        font-size: 11px;
+        font-weight: 700;
+        color: #ffd166;
+        background: rgba(255, 255, 255, 0.08);
+        padding: 2px 8px;
+        border-radius: 99px;
+      }
     </style>
   </head>
   <body>

@@ -21,13 +21,14 @@ export class Game3D {
     this.container = container;
     this.overlay = overlay;
 
-    this.state = 'start'; // 'start' | 'playing' | 'paused' | 'shop' | 'ended'
+    this.state = 'start'; // 'start' | 'playing' | 'paused' | 'shop' | 'buff_choice' | 'ended'
     this.rafId = null;
     this.lastTime = 0;
+    this.seenTutorial = false;
     this.audio = new AudioSystem();
 
     this.initRenderer();
-    this.input = new InputManager();
+    this.input = new InputManager(this.renderer.domElement);
     this.buildSession();
     this.bindInputEvents();
 
@@ -41,6 +42,8 @@ export class Game3D {
       onToggleShop: (force) => this.toggleShop(force),
       onBuyWater: (idx) => this.buyWaterUpgrade(idx),
       onBuyWeapon: (idx) => this.buyOrEquipWeapon(idx),
+      onShopHover: () => this.audio.playUiHover(),
+      onChooseBuff: (buffId) => this.chooseBossBuff(buffId),
       onToggleMute: () => this.toggleMute(),
     });
 
@@ -89,7 +92,8 @@ export class Game3D {
 
     this.hero = new Hero3D(this.scene, WORLD_3D.HERO_START.x, WORLD_3D.HERO_START.z);
     this.waveManager = new WaveManager3D(this.scene);
-    this.cameraRig.snapTo(this.hero.x, this.hero.z);
+    this.input.resetMouseLook();
+    this.cameraRig.snapTo(this.hero.x, this.hero.z, this.hero.facingAngle);
   }
 
   disposeSceneObjects(scene) {
@@ -121,6 +125,12 @@ export class Game3D {
     this.onStartKey = (e) => {
       if (e.code === 'KeyM' && this.state !== 'start') {
         this.toggleMute();
+      }
+      if (this.state === 'buff_choice') {
+        if (e.code === 'Digit1') this.chooseBossBuff('heart');
+        else if (e.code === 'Digit2') this.chooseBossBuff('rage');
+        else if (e.code === 'Digit3') this.chooseBossBuff('swift');
+        return;
       }
       if (this.state === 'start' && (e.code === 'Enter' || e.code === 'Space')) {
         e.preventDefault();
@@ -181,6 +191,7 @@ export class Game3D {
         this.hero.playPourAnimation();
         this.audio.playPour();
         this.spawnWaterSplash(this.tree.x, 0.8, this.tree.z);
+        this.overlay.hideTutorial();
 
         if (result.reachedGoal) {
           this.spawnStageBoss();
@@ -211,30 +222,37 @@ export class Game3D {
     if (this.hero.attackCooldown > 0) return;
 
     const weapon = this.hero.weapon;
+    const dmg = Math.round(weapon.damage * this.hero.getDamageMultiplier());
     this.hero.attackCooldown = weapon.cooldownMs / 1000;
 
-    // Auto-aim at closest enemy within assist range
+    // Attacks hit what is in front of the hero / along camera crosshair
     const range3D = weapon.range * WORLD_3D.SCALE;
-    const autoRange = weapon.isRanged ? range3D : range3D * 1.9;
-    const nearest = this.findAutoAimTarget(autoRange);
-    if (nearest) {
-      this.hero.facingAngle = Math.atan2(nearest.x - this.hero.x, nearest.z - this.hero.z);
-    }
-
+    this.overlay.pulseCrosshair();
     this.hero.playAttackAnimation();
     this.audio.playAttack(weapon.id);
 
     if (weapon.isRanged) {
-      const spawnDist = this.hero.radius + 0.35;
+      const spawnDist = this.hero.radius + 0.4;
+      const aimYaw = this.cameraRig.activeYaw;
       const sx = this.hero.x + Math.sin(this.hero.facingAngle) * spawnDist;
       const sz = this.hero.z + Math.cos(this.hero.facingAngle) * spawnDist;
+      const sy = 1.05;
+      const muzzle = new THREE.Vector3(sx, sy, sz);
+      const aimDir = this.cameraRig.getCrosshairAimDirection(muzzle);
+      // Keep bullet tray height gently clamped to arena combat plane
+      aimDir.y = THREE.MathUtils.clamp(aimDir.y, -0.14, 0.14);
+      aimDir.normalize();
+      void aimYaw;
+
+      this.spawnHitBurst(sx, sz, 0xfff3a1, 3);
       const proj = new Projectile3D(
         this.scene,
         sx,
+        sy,
         sz,
-        this.hero.facingAngle,
+        aimDir,
         weapon.projectileSpeed * WORLD_3D.SCALE,
-        weapon.damage,
+        dmg,
         range3D,
         weapon.knockback * WORLD_3D.SCALE
       );
@@ -249,7 +267,7 @@ export class Game3D {
       this.hero.facingAngle,
       range3D,
       weapon.arcDeg,
-      weapon.id === 'katana' ? 0x8cf0ff : 0xffeaa7
+      this.hero.buffs.rage > 0 ? 0xff4757 : weapon.id === 'katana' ? 0x8cf0ff : 0xffeaa7
     );
 
     const halfArcRad = THREE.MathUtils.degToRad(weapon.arcDeg / 2);
@@ -269,12 +287,21 @@ export class Game3D {
       while (diff > Math.PI) diff -= Math.PI * 2;
       while (diff < -Math.PI) diff += Math.PI * 2;
 
-      if (Math.abs(diff) <= halfArcRad || dist <= this.hero.radius + m.radius + 0.65) {
+      if (
+        Math.abs(diff) <= halfArcRad ||
+        (dist <= this.hero.radius + m.radius + 0.4 && Math.abs(diff) <= Math.PI * 0.6)
+      ) {
         const kb = weapon.knockback * WORLD_3D.SCALE;
-        const died = m.takeDamage(weapon.damage, Math.sin(angleTo) * kb, Math.cos(angleTo) * kb);
+        const died = m.takeDamage(dmg, Math.sin(angleTo) * kb, Math.cos(angleTo) * kb);
         hitAny = true;
-        this.spawnHitBurst(m.x, m.z, 0xffd166, 5);
-        this.spawnFloating3D(m.x, 1.3, m.z, `-${weapon.damage}`, '#ffd166');
+        this.spawnHitBurst(m.x, m.z, this.hero.buffs.rage > 0 ? 0xff4757 : 0xffd166, 5);
+        this.spawnFloating3D(
+          m.x,
+          1.3,
+          m.z,
+          `-${dmg}`,
+          this.hero.buffs.rage > 0 ? '#ff6b6b' : '#ffd166'
+        );
         this.hero.stamina = Math.min(this.hero.maxStamina, this.hero.stamina + 8);
 
         if (m.isBoss) this.syncHud();
@@ -307,7 +334,7 @@ export class Game3D {
     this.audio.playSuperPower();
 
     const novaRadius = 6.2;
-    const novaDamage = 75 + this.tree.stageNumber * 15;
+    const novaDamage = Math.round((75 + this.tree.stageNumber * 15) * this.hero.getDamageMultiplier());
     this.spawnRing(this.hero.x, this.hero.z, 0xffe066, novaRadius, 0.45);
     this.spawnRing(this.hero.x, this.hero.z, 0x6fd464, novaRadius * 0.78, 0.36);
     this.spawnEvolutionParticles(this.hero.x, this.hero.z);
@@ -347,7 +374,7 @@ export class Game3D {
     this.spawnRing(boss.x, boss.z, 0xff6b35, 3.8, 0.5);
     this.cameraRig.shake(0.26, 0.28);
     this.audio.playBossSpawn();
-    this.overlay.showToast(`BOSS WAVE: ${boss.name}!`);
+    this.overlay.showCinematicBanner('boss', '☠️ LAKE GUARDIAN EMERGES!', boss.name, 2600);
     this.syncHud();
   }
 
@@ -375,18 +402,24 @@ export class Game3D {
         this.audio.playEvolve();
 
         if (this.tree.stageNumber === 3) {
-          this.overlay.showToast('Young Tree! Roots Slow Monsters!');
+          this.overlay.showCinematicBanner('evolve', '🌿 YOUNG TREE AWAKENED!', 'Mossy roots now slow nearby monsters!', 2600);
         } else if (this.tree.stageNumber === 4) {
-          this.overlay.showToast('Big Tree! Healing Fruit Unlocked!');
+          this.overlay.showCinematicBanner('evolve', '🍎 BIG TREE AWAKENED!', 'Healing Fruit drops unlocked around the tree!', 2600);
           this.fruitTimer = 2.5;
         } else {
-          this.overlay.showToast(`Evolved: ${this.tree.stageName}!`);
+          this.overlay.showCinematicBanner('evolve', `✨ ${this.tree.stageName.toUpperCase()} EVOLVED!`, 'The island grows greener and brighter!', 2400);
         }
 
         if (this.tree.isMaxStage) {
           this.triggerVictory();
           return;
         }
+
+        // Bosses always offer one chosen buff plus Fire Aura
+        this.state = 'buff_choice';
+        this.input.clearAll();
+        this.overlay.setPrompt('');
+        this.overlay.showBuffChoice(monster.name);
       }
       this.syncHud();
       return;
@@ -395,8 +428,50 @@ export class Game3D {
     if (monster.coinDrop > 0) {
       this.pickups.push(new Pickup3D(this.scene, monster.x, monster.z, 'coin', monster.coinDrop));
     }
+    if (Math.random() < GAME_CONFIG.BUFFS.DROP_CHANCE) {
+      const buffType =
+        Math.random() < GAME_CONFIG.BUFFS.SWIFT_SHARE
+          ? 'swift'
+          : monster.typeKey === 'brute'
+            ? 'rage'
+            : 'heart';
+      const lifetimeSec = GAME_CONFIG.BUFFS.PICKUP_LIFETIME_MS / 1000;
+      this.pickups.push(
+        new Pickup3D(this.scene, monster.x + 0.35, monster.z - 0.25, buffType, 1, lifetimeSec)
+      );
+    }
     monster.dispose();
     this.monsters.splice(index, 1);
+  }
+
+  applyBuffPickup(buffType) {
+    const res = this.hero.applyBuff(buffType);
+    if (!res) return;
+    if (buffType === 'heart') {
+      this.audio.playBuffHeart();
+      this.spawnRing(this.hero.x, this.hero.z, GAME_CONFIG.BUFFS.HEART_FRUIT.color, 2.5, 0.45);
+      this.spawnFloating3D(this.hero.x, 2.0, this.hero.z, `+${res.healed} HP`, '#52d17c');
+      this.overlay.showToast(`Heart Fruit: +${res.healed} HP!`);
+    } else if (buffType === 'rage') {
+      this.audio.playBuffRage();
+      this.spawnRing(this.hero.x, this.hero.z, GAME_CONFIG.BUFFS.RAGE_ORB.color, 2.7, 0.45);
+      this.spawnFloating3D(this.hero.x, 2.0, this.hero.z, 'RAGE 2x!', '#ff4757');
+      this.overlay.showToast('Rage Orb: Double Damage (15s)!');
+    } else if (buffType === 'swift') {
+      this.audio.playBuffSwift();
+      this.spawnRing(this.hero.x, this.hero.z, GAME_CONFIG.BUFFS.SWIFT_WIND.color, 2.7, 0.45);
+      this.spawnFloating3D(this.hero.x, 2.0, this.hero.z, 'SWIFT +30%!', '#4cc9f0');
+      this.overlay.showToast('Swift Wind: +30% Speed & Fast Carry (15s)!');
+    }
+    this.syncHud();
+  }
+
+  chooseBossBuff(buffId) {
+    if (this.state !== 'buff_choice') return;
+    this.overlay.hideBuffChoice();
+    this.state = 'playing';
+    this.input.clearAll();
+    this.applyBuffPickup(buffId);
   }
 
   damageHero = (amount, fromX, fromZ) => {
@@ -525,9 +600,14 @@ export class Game3D {
   endGame(won, msg) {
     this.state = 'ended';
     this.input.clearAll();
+    this.hero.clearBuffs();
+    this.overlay.hideBuffChoice();
+    this.overlay.hideTutorial();
+    this.overlay.hideCinematicBanner();
     this.audio.stopMusic();
     if (!won) this.audio.playGameOver();
     this.overlay.setPrompt('');
+    this.syncHud();
     this.overlay.showEndScreen(won, msg);
   }
 
@@ -761,6 +841,8 @@ export class Game3D {
   startGame() {
     this.state = 'playing';
     this.input.clearAll();
+    this.input.resetMouseLook();
+    this.cameraRig.snapTo(this.hero.x, this.hero.z, this.hero.facingAngle);
     this.audio.playStart();
     this.audio.startMusic();
     this.overlay.hideStartScreen();
@@ -768,6 +850,10 @@ export class Game3D {
     this.overlay.hideShop();
     this.overlay.hideEndScreen();
     this.overlay.showHud(true);
+    if (!this.seenTutorial) {
+      this.seenTutorial = true;
+      this.overlay.showTutorial();
+    }
     this.syncHud();
   }
 
@@ -793,6 +879,9 @@ export class Game3D {
     this.audio.startMusic();
     this.overlay.hidePauseScreen();
     this.overlay.hideShop();
+    this.overlay.hideBuffChoice();
+    this.overlay.hideTutorial();
+    this.overlay.hideCinematicBanner();
     this.overlay.hideStartScreen();
     this.overlay.hideEndScreen();
     this.overlay.showHud(true);
@@ -823,6 +912,12 @@ export class Game3D {
       coins: this.hero.coins,
       aura: this.hero.fireAura,
       muted: this.audio.muted,
+      buffs: {
+        rage: this.hero.buffs.rage,
+        rageMax: GAME_CONFIG.BUFFS.RAGE_ORB.durationMs / 1000,
+        swift: this.hero.buffs.swift,
+        swiftMax: GAME_CONFIG.BUFFS.SWIFT_WIND.durationMs / 1000,
+      },
       boss:
         this.activeBoss && this.activeBoss.alive
           ? { name: this.activeBoss.name, hp: this.activeBoss.hp, maxHp: this.activeBoss.maxHp }
@@ -847,8 +942,14 @@ export class Game3D {
     this.lastTime = now;
 
     if (this.state === 'playing') {
-      const move = this.input.getMoveVector();
-      this.hero.update(dt, move, this.world.colliders);
+      this.input.updateMouseLook(dt);
+      const axes = this.input.getMoveAxes();
+      const expiredBuffs = this.hero.update(dt, axes, this.world.colliders);
+      if (expiredBuffs && expiredBuffs.length > 0) {
+        this.audio.playBuffExpire();
+        const names = expiredBuffs.map((id) => (id === 'rage' ? 'Rage Orb' : 'Swift Wind')).join(' & ');
+        this.overlay.showToast(`${names} wore off`);
+      }
       if (this.input.isAttackHeld()) {
         this.handleAttack();
       }
@@ -861,7 +962,7 @@ export class Game3D {
       if (spawned) {
         this.monsters.push(spawned);
         if (this.monsters.length === 1) {
-          this.overlay.showToast(`Wave Approaching: ${spawned.name}!`);
+          this.overlay.showCinematicBanner('wave', '⚠️ WAVE APPROACHING!', `${spawned.name} spotted near the Lake!`);
         }
       }
 
@@ -905,11 +1006,12 @@ export class Game3D {
         }
       }
 
-      // Pickups
+      // Pickups (with buff types + 10s expiry disposal)
       const magnet = GAME_CONFIG.PLAYER.PICKUP_RADIUS * 1.9 * WORLD_3D.SCALE;
       for (let i = this.pickups.length - 1; i >= 0; i--) {
         const pk = this.pickups[i];
-        if (pk.update(dt, this.hero, magnet)) {
+        const collected = pk.update(dt, this.hero, magnet);
+        if (collected) {
           if (pk.type === 'coin') {
             this.hero.coins += pk.value;
             this.audio.playCoin();
@@ -923,18 +1025,48 @@ export class Game3D {
             this.hero.hp += heal;
             this.audio.playHeal();
             this.overlay.showToast(`+${Math.round(heal)} HP`);
+          } else if (pk.type === 'heart' || pk.type === 'rage' || pk.type === 'swift') {
+            this.applyBuffPickup(pk.type);
           }
           this.syncHud();
+          pk.dispose();
+          this.pickups.splice(i, 1);
+        } else if (!pk.alive) {
           pk.dispose();
           this.pickups.splice(i, 1);
         }
       }
 
       this.updateParticlesAndRings(dt);
-      this.cameraRig.update(dt, this.hero.x, this.hero.z);
+      this.cameraRig.update(
+        dt,
+        this.hero.x,
+        this.hero.z,
+        this.hero.facingAngle,
+        this.input.mouseYaw,
+        this.input.mousePitch,
+        this.world.colliders
+      );
       this.updatePrompt();
-      // Keep stamina bar smoothly synced in HUD
+      // Keep stamina bar, compass & minimap smoothly synced in HUD
       this.syncHud();
+      this.overlay.updateCompassAndMinimap({
+        heroX: this.hero.x,
+        heroZ: this.hero.z,
+        heroFacing: this.hero.facingAngle,
+        camYaw: this.cameraRig.activeYaw,
+        treeX: this.tree.x,
+        treeZ: this.tree.z,
+        lakeX: WORLD_3D.LAKE_POS.x,
+        lakeZ: WORLD_3D.LAKE_POS.z,
+        lakeRx: WORLD_3D.LAKE_RADIUS_X,
+        lakeRz: WORLD_3D.LAKE_RADIUS_Z,
+        islandRadius: WORLD_3D.ISLAND_RADIUS,
+        stageNumber: this.tree.stageNumber,
+        rocks: this.world.colliders.circles.filter((c) => c.kind === 'rock'),
+        pickups: this.pickups,
+        monsters: this.monsters,
+      });
     } else if (this.state === 'start') {
       this.tree.update(dt);
       this.world.update(dt);

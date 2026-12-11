@@ -25,6 +25,9 @@ export class Hero3D {
     this.stamina = this.maxStamina;
     this.superCost = 75;
 
+    this.buffs = { rage: 0, swift: 0 };
+    this.healAuraTimer = 0;
+
     this.water = 0;
     this.waterUpgradeIndex = 0;
     this.weaponIndex = 0;
@@ -32,7 +35,7 @@ export class Hero3D {
     this.coins = 0;
     this.fireAura = 0;
 
-    this.facingAngle = 0;
+    this.facingAngle = WORLD_3D.HERO_START.facing || Math.PI / 2;
     this.walkCycle = 0;
     this.idleTime = 0;
     this.isMoving = false;
@@ -239,12 +242,120 @@ export class Hero3D {
 
     this.rightArm.add(this.katanaGroup, this.gunGroup);
     this.rig.add(this.leftArm, this.rightArm);
+
+    this.buildBuffAuras();
   }
 
-  update(dt, moveVec, colliders) {
-    if (this.isDefeated) return;
+  buildBuffAuras() {
+    // Red fiery Rage aura ring + sparks
+    this.rageAuraGroup = new THREE.Group();
+    const rageRing = new THREE.Mesh(
+      new THREE.RingGeometry(0.75, 0.95, 24),
+      new THREE.MeshBasicMaterial({ color: 0xff4757, transparent: true, opacity: 0.72, side: THREE.DoubleSide })
+    );
+    rageRing.rotation.x = -Math.PI / 2;
+    rageRing.position.y = 0.05;
+    this.rageAuraGroup.add(rageRing);
+    for (let i = 0; i < 4; i++) {
+      const spark = new THREE.Mesh(
+        new THREE.OctahedronGeometry(0.11, 0),
+        new THREE.MeshBasicMaterial({ color: 0xff7b54 })
+      );
+      spark.userData = { baseAngle: (Math.PI * 2 * i) / 4 };
+      this.rageAuraGroup.add(spark);
+    }
+    this.rageAuraGroup.visible = false;
+    this.group.add(this.rageAuraGroup);
+
+    // Blue swirling Swift Wind aura
+    this.swiftAuraGroup = new THREE.Group();
+    const swiftRing = new THREE.Mesh(
+      new THREE.RingGeometry(0.82, 1.02, 24),
+      new THREE.MeshBasicMaterial({ color: 0x4cc9f0, transparent: true, opacity: 0.72, side: THREE.DoubleSide })
+    );
+    swiftRing.rotation.x = -Math.PI / 2;
+    swiftRing.position.y = 0.06;
+    this.swiftAuraGroup.add(swiftRing);
+    for (let i = 0; i < 3; i++) {
+      const breeze = new THREE.Mesh(
+        new THREE.BoxGeometry(0.28, 0.06, 0.08),
+        new THREE.MeshBasicMaterial({ color: 0x90e0ef, transparent: true, opacity: 0.85 })
+      );
+      breeze.userData = { baseAngle: (Math.PI * 2 * i) / 3 };
+      this.swiftAuraGroup.add(breeze);
+    }
+    this.swiftAuraGroup.visible = false;
+    this.group.add(this.swiftAuraGroup);
+
+    // Green Heart Fruit heal burst ring
+    this.healAuraMesh = new THREE.Mesh(
+      new THREE.RingGeometry(0.72, 1.05, 24),
+      new THREE.MeshBasicMaterial({ color: 0x52d17c, transparent: true, opacity: 0.8, side: THREE.DoubleSide })
+    );
+    this.healAuraMesh.rotation.x = -Math.PI / 2;
+    this.healAuraMesh.position.y = 0.07;
+    this.healAuraMesh.visible = false;
+    this.group.add(this.healAuraMesh);
+  }
+
+  getDamageMultiplier() {
+    return this.buffs.rage > 0 ? GAME_CONFIG.BUFFS.RAGE_ORB.damageMult : 1;
+  }
+
+  getSpeedMultiplier() {
+    if (this.buffs.swift <= 0) return 1;
+    const base = GAME_CONFIG.BUFFS.SWIFT_WIND.speedMult;
+    return this.water > 0 ? base * (GAME_CONFIG.BUFFS.SWIFT_WIND.waterCarryMult || 1.15) : base;
+  }
+
+  applyBuff(buffType) {
+    let result = null;
+    if (buffType === 'heart') {
+      const amount = Math.round(this.maxHp * GAME_CONFIG.BUFFS.HEART_FRUIT.healFraction);
+      const healed = Math.min(amount, this.maxHp - this.hp);
+      this.hp = Math.min(this.maxHp, this.hp + amount);
+      this.healAuraTimer = 1.0;
+      result = { id: 'heart', healed };
+    } else if (buffType === 'rage') {
+      this.buffs.rage = GAME_CONFIG.BUFFS.RAGE_ORB.durationMs / 1000;
+      result = { id: 'rage', duration: this.buffs.rage };
+    } else if (buffType === 'swift') {
+      this.buffs.swift = GAME_CONFIG.BUFFS.SWIFT_WIND.durationMs / 1000;
+      result = { id: 'swift', duration: this.buffs.swift };
+    }
+    this.updateBuffAuras();
+    return result;
+  }
+
+  clearBuffs() {
+    this.buffs.rage = 0;
+    this.buffs.swift = 0;
+    this.healAuraTimer = 0;
+    if (this.rageAuraGroup) this.rageAuraGroup.visible = false;
+    if (this.swiftAuraGroup) this.swiftAuraGroup.visible = false;
+    if (this.healAuraMesh) this.healAuraMesh.visible = false;
+  }
+
+  update(dt, axes, colliders) {
+    if (this.isDefeated) return [];
     this.idleTime += dt;
-    this.isMoving = moveVec.x !== 0 || moveVec.z !== 0;
+
+    const expired = [];
+    if (this.buffs.rage > 0) {
+      this.buffs.rage = Math.max(0, this.buffs.rage - dt);
+      if (this.buffs.rage === 0) expired.push('rage');
+    }
+    if (this.buffs.swift > 0) {
+      this.buffs.swift = Math.max(0, this.buffs.swift - dt);
+      if (this.buffs.swift === 0) expired.push('swift');
+    }
+    if (this.healAuraTimer > 0) {
+      this.healAuraTimer = Math.max(0, this.healAuraTimer - dt);
+    }
+
+    const forward = axes?.forward || 0;
+    const turn = axes?.turn || 0;
+    this.isMoving = forward !== 0 || Math.abs(turn) > 0;
 
     if (this.invulnTimer > 0) this.invulnTimer = Math.max(0, this.invulnTimer - dt);
     if (this.hitFlashTimer > 0) this.hitFlashTimer = Math.max(0, this.hitFlashTimer - dt);
@@ -258,11 +369,23 @@ export class Hero3D {
       if (this.actionTimer === 0) this.actionAnim = null;
     }
 
+    if (turn !== 0) {
+      this.facingAngle += turn * WORLD_3D.HERO_TURN_SPEED * dt;
+      while (this.facingAngle > Math.PI) this.facingAngle -= Math.PI * 2;
+      while (this.facingAngle < -Math.PI) this.facingAngle += Math.PI * 2;
+    }
+
+    const speedMult = this.getSpeedMultiplier();
+    if (forward !== 0) {
+      const moveFactor = forward < 0 ? 0.85 : 1.0;
+      const vx = Math.sin(this.facingAngle) * forward * moveFactor * this.speed * speedMult;
+      const vz = Math.cos(this.facingAngle) * forward * moveFactor * this.speed * speedMult;
+      this.x += vx * dt;
+      this.z += vz * dt;
+    }
+
     if (this.isMoving) {
-      this.x += moveVec.x * this.speed * dt;
-      this.z += moveVec.z * this.speed * dt;
-      this.turnTowardAngle(Math.atan2(moveVec.x, moveVec.z), dt * 14);
-      this.walkCycle += dt * 12;
+      this.walkCycle += dt * (forward < 0 ? -10 : 12) * speedMult;
     } else {
       this.walkCycle = 0;
     }
@@ -271,6 +394,45 @@ export class Hero3D {
     this.group.position.set(this.x, 0, this.z);
     this.rig.rotation.y = this.facingAngle;
     this.animateRig();
+    this.updateBuffAuras();
+    return expired;
+  }
+
+  updateBuffAuras() {
+    if (this.rageAuraGroup) {
+      this.rageAuraGroup.visible = this.buffs.rage > 0;
+      if (this.rageAuraGroup.visible) {
+        for (const ch of this.rageAuraGroup.children) {
+          if (ch.userData.baseAngle !== undefined) {
+            const a = ch.userData.baseAngle + this.idleTime * 4.2;
+            ch.position.set(Math.cos(a) * 0.85, 0.8 + Math.sin(a * 2) * 0.25, Math.sin(a) * 0.85);
+            ch.rotation.y = a;
+          }
+        }
+      }
+    }
+
+    if (this.swiftAuraGroup) {
+      this.swiftAuraGroup.visible = this.buffs.swift > 0;
+      if (this.swiftAuraGroup.visible) {
+        for (const ch of this.swiftAuraGroup.children) {
+          if (ch.userData.baseAngle !== undefined) {
+            const a = ch.userData.baseAngle - this.idleTime * 5.6;
+            ch.position.set(Math.cos(a) * 0.92, 0.55 + Math.cos(a * 2) * 0.18, Math.sin(a) * 0.92);
+            ch.rotation.y = -a;
+          }
+        }
+      }
+    }
+
+    if (this.healAuraMesh) {
+      this.healAuraMesh.visible = this.healAuraTimer > 0;
+      if (this.healAuraMesh.visible) {
+        const p = 1 - this.healAuraTimer;
+        this.healAuraMesh.scale.setScalar(1 + p * 0.65);
+        this.healAuraMesh.material.opacity = (1 - p) * 0.85;
+      }
+    }
   }
 
   turnTowardAngle(targetAngle, lerpAmt = 1) {

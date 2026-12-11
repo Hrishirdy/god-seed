@@ -192,4 +192,28 @@ export class AudioSystem {
     this.tone({ freq: 260, endFreq: 780, type: 'triangle', duration: 0.28, gain: 0.14 });
     this.tone({ freq: 520, endFreq: 1040, type: 'sine', duration: 0.34, gain: 0.1, delay: 0.06 });
   }
+
+  playBuffHeart() {
+    this.tone({ freq: 440, type: 'sine', duration: 0.11, gain: 0.1 });
+    this.tone({ freq: 554, type: 'sine', duration: 0.12, gain: 0.1, delay: 0.06 });
+    this.tone({ freq: 659, type: 'triangle', duration: 0.18, gain: 0.11, delay: 0.12 });
+  }
+
+  playBuffRage() {
+    this.tone({ freq: 180, endFreq: 420, type: 'sawtooth', duration: 0.18, gain: 0.1 });
+    this.tone({ freq: 330, endFreq: 660, type: 'triangle', duration: 0.22, gain: 0.11, delay: 0.07 });
+  }
+
+  playBuffSwift() {
+    this.tone({ freq: 520, endFreq: 1040, type: 'sine', duration: 0.16, gain: 0.09 });
+    this.tone({ freq: 784, endFreq: 1245, type: 'triangle', duration: 0.18, gain: 0.09, delay: 0.06 });
+  }
+
+  playBuffExpire() {
+    this.tone({ freq: 440, endFreq: 260, type: 'sine', duration: 0.15, gain: 0.07 });
+  }
+
+  playUiHover() {
+    this.tone({ freq: 620, type: 'sine', duration: 0.035, gain: 0.035 });
+  }
 }
