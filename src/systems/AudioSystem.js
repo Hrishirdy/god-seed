@@ -6,6 +6,9 @@ export class AudioSystem {
   constructor() {
     this.ctx = null;
     this.muted = false;
+    this.musicTimer = null;
+    this.musicStep = 0;
+    this.musicRunning = false;
   }
 
   ensureContext() {
@@ -23,7 +26,38 @@ export class AudioSystem {
 
   toggleMute() {
     this.muted = !this.muted;
+    if (this.muted) {
+      this.stopMusic();
+    } else if (this.musicWanted) {
+      this.startMusic();
+    }
     return this.muted;
+  }
+
+  startMusic() {
+    this.musicWanted = true;
+    if (this.muted || this.musicRunning) return;
+    this.musicRunning = true;
+    // Soft C-major / A-minor fantasy pentatonic arpeggio loop
+    const melody = [261.63, 329.63, 392.0, 523.25, 392.0, 329.63, 293.66, 392.0];
+    const bass = [130.81, 130.81, 110.0, 110.0, 87.31, 87.31, 98.0, 98.0];
+    this.musicTimer = window.setInterval(() => {
+      if (this.muted || !this.musicRunning) return;
+      const idx = this.musicStep % melody.length;
+      this.tone({ freq: melody[idx], type: 'sine', duration: 0.42, gain: 0.025 });
+      if (idx % 2 === 0) {
+        this.tone({ freq: bass[idx], type: 'triangle', duration: 0.72, gain: 0.02 });
+      }
+      this.musicStep += 1;
+    }, 520);
+  }
+
+  stopMusic() {
+    this.musicRunning = false;
+    if (this.musicTimer !== null) {
+      window.clearInterval(this.musicTimer);
+      this.musicTimer = null;
+    }
   }
 
   tone({
@@ -152,5 +186,10 @@ export class AudioSystem {
 
   playPause() {
     this.tone({ freq: 360, endFreq: 280, type: 'triangle', duration: 0.09, gain: 0.07 });
+  }
+
+  playSuperPower() {
+    this.tone({ freq: 260, endFreq: 780, type: 'triangle', duration: 0.28, gain: 0.14 });
+    this.tone({ freq: 520, endFreq: 1040, type: 'sine', duration: 0.34, gain: 0.1, delay: 0.06 });
   }
 }

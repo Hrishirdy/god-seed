@@ -232,9 +232,9 @@ export const GAME_CONFIG = {
   BOSSES: {
     1: {
       name: 'Ember Stalker',
-      hp: 180,
-      speed: 74,
-      damage: 16,
+      hp: 120,
+      speed: 68,
+      damage: 11,
       radius: 26,
       auraDrop: 1,
       coinDrop: 12,
@@ -242,9 +242,9 @@ export const GAME_CONFIG = {
     },
     2: {
       name: 'Magma Warden',
-      hp: 420,
-      speed: 78,
-      damage: 24,
+      hp: 300,
+      speed: 74,
+      damage: 18,
       radius: 30,
       auraDrop: 2,
       coinDrop: 22,
