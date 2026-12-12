@@ -230,4 +230,18 @@ export class AudioSystem {
   playBurnTick() {
     this.tone({ freq: 580, endFreq: 320, type: 'sine', duration: 0.06, gain: 0.04 });
   }
+
+  playBuild() {
+    this.tone({ freq: 180, endFreq: 260, type: 'triangle', duration: 0.09, gain: 0.11 });
+    this.tone({ freq: 340, type: 'sine', duration: 0.08, gain: 0.08, delay: 0.04 });
+  }
+
+  playTrapBreak() {
+    this.tone({ freq: 160, endFreq: 70, type: 'sawtooth', duration: 0.18, gain: 0.1 });
+  }
+
+  playPulse() {
+    this.tone({ freq: 240, endFreq: 680, type: 'sine', duration: 0.35, gain: 0.13 });
+    this.tone({ freq: 480, endFreq: 960, type: 'triangle', duration: 0.42, gain: 0.09, delay: 0.05 });
+  }
 }

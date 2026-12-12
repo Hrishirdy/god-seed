@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { GAME_CONFIG } from '../config.js';
 import { WORLD_3D } from '../world/WorldConfig.js';
 import { loadNormalizedModel } from '../world/ModelLoader3D.js';
+import { resolveEntityCollisions } from '../world/CollisionHelper.js';
+import { PathFollower, resolveMonsterTarget } from '../systems/PathFollower.js';
 
 /**
  * Lake Guardian Boss: huge moss-covered stone beast with glowing red eyes,
@@ -37,6 +39,10 @@ export class Boss3D {
     this.knockVx = 0;
     this.knockVz = 0;
     this.slowFactor = 1;
+    this.trapSlowFactor = 1;
+    this.trapSlowTimer = 0;
+    this.lureTimer = 0;
+    this.lureTarget = null;
     this.burnTimer = 0;
     this.burnDps = 0;
     this.burnTickTimer = 0;
@@ -46,6 +52,7 @@ export class Boss3D {
     this.spawnTimer = 0.45;
     this.attackAnimTimer = 0;
     this.facingAngle = 0;
+    this.pathFollower = new PathFollower();
 
     this.buildMesh();
     this.group.position.set(x, 0, z);
@@ -183,7 +190,25 @@ export class Boss3D {
     if (this.burnTickTimer <= 0) this.burnTickTimer = 0.6;
   }
 
-  update(dt, hero, tree, lakeCollider, _cameraPos, onHitHero, onHitTree, onBurnTick) {
+  applyTrapSlow(factor, durationSec) {
+    if (!this.alive) return;
+    this.trapSlowFactor = Math.min(this.trapSlowFactor, factor);
+    this.trapSlowTimer = Math.max(this.trapSlowTimer, durationSec);
+  }
+
+  applyLure(targetObj, durationSec) {
+    if (!this.alive || !targetObj) return;
+    this.lureTarget = targetObj;
+    this.lureTimer = Math.max(this.lureTimer, durationSec);
+    this.pathFollower.forceRepath();
+  }
+
+  getEffectiveSlow() {
+    const trapMul = this.trapSlowTimer > 0 ? this.trapSlowFactor : 1;
+    return Math.min(this.slowFactor, trapMul);
+  }
+
+  update(dt, hero, tree, collidersOrLake, _cameraPos, onHitHero, onHitTree, onBurnTick, pathfinder = null, extras = {}) {
     if (!this.alive) return;
     this.animTime += dt;
 
@@ -201,6 +226,14 @@ export class Boss3D {
 
     if (this.attackTimer > 0) this.attackTimer = Math.max(0, this.attackTimer - dt);
     if (this.stunTimer > 0) this.stunTimer = Math.max(0, this.stunTimer - dt);
+    if (this.trapSlowTimer > 0) {
+      this.trapSlowTimer = Math.max(0, this.trapSlowTimer - dt);
+      if (this.trapSlowTimer === 0) this.trapSlowFactor = 1;
+    }
+    if (this.lureTimer > 0) {
+      this.lureTimer = Math.max(0, this.lureTimer - dt);
+      if (this.lureTimer === 0) this.lureTarget = null;
+    }
 
     if (this.hitFlashTimer > 0) {
       this.hitFlashTimer = Math.max(0, this.hitFlashTimer - dt);
@@ -216,10 +249,13 @@ export class Boss3D {
 
     const distHero = Math.hypot(hero.x - this.x, hero.z - this.z);
     const distTree = Math.hypot(tree.x - this.x, tree.z - this.z);
-    const useHero = distHero <= distTree + 1.8;
-    const target = useHero ? hero : tree;
-    const targetRad = useHero ? hero.radius : tree.trunkRadius;
-    const dist = useHero ? distHero : distTree;
+    const preferHero = distHero <= distTree + 1.8;
+    const resolved = resolveMonsterTarget(this, hero, tree, preferHero, this.pathFollower, extras);
+    const target = resolved.target;
+    const targetKind = resolved.kind;
+    const targetRad = resolved.targetRad;
+    const dist = resolved.dist;
+    const effectiveSlow = this.getEffectiveSlow();
 
     const dx = target.x - this.x;
     const dz = target.z - this.z;
@@ -237,10 +273,17 @@ export class Boss3D {
         this.attackTimer =
           this.attackCooldown * (onTree ? GAME_CONFIG.BOSS_COMBAT.TREE_ATTACK_COOLDOWN_MULT : 1);
         this.attackAnimTimer = 0.24;
-        if (dist <= targetRad + this.radius + 0.72) {
+        if (this.windupTarget === 'obstacle' && this.windupObstacle?.alive) {
+          const obDist = Math.hypot(this.windupObstacle.x - this.x, this.windupObstacle.z - this.z);
+          const obRad = this.windupObstacle.blockRadius || this.windupObstacle.radius || 1.1;
+          if (obDist <= obRad + this.radius + 0.8) {
+            const mult = this.windupObstacle.cfg?.monsterDamageMult || 1.3;
+            extras.onHitObstacle?.(this.windupObstacle, Math.max(1, Math.round(this.damage * mult)));
+          }
+        } else if (dist <= targetRad + this.radius + 0.72) {
           if (this.windupTarget === 'hero') {
             onHitHero(this.damage, this.x, this.z);
-          } else {
+          } else if (this.windupTarget === 'tree') {
             const treeDmg = Math.max(
               1,
               Math.round(this.damage * GAME_CONFIG.BOSS_COMBAT.TREE_DAMAGE_MULT)
@@ -248,23 +291,35 @@ export class Boss3D {
             onHitTree(treeDmg);
           }
         }
+        this.windupObstacle = null;
       }
     } else {
-      this.auraRingMat.color.setHex(this.slowFactor < 1 ? 0x8be072 : 0xff6b35);
+      this.auraRingMat.color.setHex(effectiveSlow < 1 ? 0x8be072 : 0xff6b35);
       this.auraRingMat.opacity = 0.65;
     }
 
     let vx = 0;
     let vz = 0;
     if (this.stunTimer <= 0 && this.spawnTimer <= 0 && this.windupTimer <= 0) {
-      if (dist > targetRad + this.radius + 0.35) {
-        const spd = this.baseSpeed * this.slowFactor;
-        vx = (dx / Math.max(0.01, dist)) * spd;
-        vz = (dz / Math.max(0.01, dist)) * spd;
-      } else if (this.attackTimer <= 0) {
-        this.windupTimer = this.windupDuration;
-        this.windupTarget = useHero ? 'hero' : 'tree';
+      const stopDist = targetRad + this.radius + 0.35;
+      if (dist > stopDist) {
+        const steer = this.pathFollower.step(this, target.x, target.z, dist, stopDist, pathfinder, dt);
+        const spd = this.baseSpeed * effectiveSlow;
+        vx = steer.dirX * spd;
+        vz = steer.dirZ * spd;
+        if (Math.hypot(vx, vz) > 0.01) {
+          this.facingAngle = Math.atan2(vx, vz);
+        }
+      } else {
+        this.pathFollower.resetStuck(this.x, this.z);
+        if (this.attackTimer <= 0) {
+          this.windupTimer = this.windupDuration;
+          this.windupTarget = targetKind;
+          this.windupObstacle = targetKind === 'obstacle' ? target : null;
+        }
       }
+    } else {
+      this.pathFollower.resetStuck(this.x, this.z);
     }
 
     this.x += (vx + this.knockVx) * dt;
@@ -272,26 +327,12 @@ export class Boss3D {
     this.knockVx *= Math.pow(0.001, dt);
     this.knockVz *= Math.pow(0.001, dt);
 
-    if (lakeCollider) {
-      const ldx = this.x - lakeCollider.x;
-      const ldz = this.z - lakeCollider.z;
-      const rx = lakeCollider.rx + this.radius * 0.3;
-      const rz = lakeCollider.rz + this.radius * 0.3;
-      const norm = (ldx * ldx) / (rx * rx) + (ldz * ldz) / (rz * rz);
-      if (norm < 1 && norm > 0.0001) {
-        const s = 1 / Math.sqrt(norm);
-        this.x = lakeCollider.x + ldx * s;
-        this.z = lakeCollider.z + ldz * s;
-      }
-    }
-
-    const maxR = WORLD_3D.ISLAND_SAFE_RADIUS - this.radius;
-    const dCenter = Math.hypot(this.x, this.z);
-    if (dCenter > maxR && dCenter > 0.0001) {
-      const s = maxR / dCenter;
-      this.x *= s;
-      this.z *= s;
-    }
+    const colliders = collidersOrLake?.circles || collidersOrLake?.lakes
+      ? collidersOrLake
+      : collidersOrLake
+        ? { lake: collidersOrLake }
+        : null;
+    resolveEntityCollisions(this, colliders);
 
     this.group.position.set(this.x, 0, this.z);
     this.body.rotation.y = this.facingAngle;

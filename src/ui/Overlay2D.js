@@ -1,4 +1,5 @@
 import { GAME_CONFIG } from '../config.js';
+import { WORLD_3D } from '../world/WorldConfig.js';
 
 const VESSEL_ICONS = {
   spoon: '/assets/hero/vessel_spoon.svg',
@@ -70,7 +71,8 @@ export class Overlay2D {
             <div class="currency-row">
               <span class="pill gold">🪙 <strong id="hud-coins">0</strong></span>
               <span class="pill fire">🔥 <strong id="hud-aura">0</strong></span>
-              <button id="btn-hud-mute" class="mini-btn" type="button">AUDIO ON</button>
+              <button id="btn-hud-map" class="mini-btn" type="button">Map [M]</button>
+              <button id="btn-hud-mute" class="mini-btn" type="button">AUDIO [N]</button>
               <button id="btn-hud-pause" class="mini-btn" type="button">Pause</button>
             </div>
           </div>
@@ -80,9 +82,16 @@ export class Overlay2D {
 
         <div id="tps-compass" class="tps-compass">
           <div class="compass-center-mark"></div>
+          <span id="compass-c-n" class="compass-cardinal">N</span>
+          <span id="compass-c-e" class="compass-cardinal">E</span>
+          <span id="compass-c-s" class="compass-cardinal">S</span>
+          <span id="compass-c-w" class="compass-cardinal">W</span>
           <div id="compass-tree" class="compass-marker tree">🌳 0m</div>
           <div id="compass-lake" class="compass-marker lake">💧 0m</div>
+          <div id="compass-portal" class="compass-marker portal hidden">⚠️ 0m</div>
         </div>
+
+        <div id="portal-warnings" class="portal-warnings"></div>
 
         <div id="tps-crosshair" class="tps-crosshair">
           <div class="ch-tick ch-top"></div>
@@ -92,9 +101,10 @@ export class Overlay2D {
           <div class="ch-dot"></div>
         </div>
 
-        <div class="minimap-wrap">
-          <canvas id="minimap-canvas" width="118" height="118"></canvas>
+        <div id="minimap-wrap" class="minimap-wrap" title="Click or press M for Full Map">
+          <canvas id="minimap-canvas" width="132" height="132"></canvas>
           <span class="minimap-n">N</span>
+          <span class="minimap-m-tag">MAP [M]</span>
         </div>
 
         <div id="boss-banner" class="boss-banner hidden">
@@ -139,8 +149,13 @@ export class Overlay2D {
             </div>
           </div>
 
+          <div id="build-bar" class="build-bar hidden">
+            <div id="build-slots" class="build-slots"></div>
+            <div class="build-subhint">Click / Space: Place • R: Rotate • 1-5: Select Trap • B / Esc: Exit Build</div>
+          </div>
+
           <div class="bot-hints">
-            Up/Down: Forward/Back &nbsp;•&nbsp; Left/Right: Strafe &nbsp;•&nbsp; Click: Mouse Look &nbsp;•&nbsp; Space: Attack &nbsp;•&nbsp; E: Water &nbsp;•&nbsp; Q: Super &nbsp;•&nbsp; Tab: Shop
+            Arrows: Move &nbsp;•&nbsp; Click: Look &nbsp;•&nbsp; Space: Attack &nbsp;•&nbsp; E: Water &nbsp;•&nbsp; B: Build Traps &nbsp;•&nbsp; Tab: Shop &nbsp;•&nbsp; M: Map
           </div>
 
           <div class="wood-card bot-card right bot-right-col">
@@ -150,8 +165,9 @@ export class Overlay2D {
               <span class="label gold" id="hud-weapon" style="font-size:12px;white-space:nowrap;">Fist</span>
             </div>
             <div class="bot-right-row" style="width:100%;justify-content:space-between;">
-              <button id="btn-super" class="super-btn" style="padding:5px 10px;font-size:12px;" type="button">⚡ SUPER [Q]</button>
-              <button id="btn-hud-shop" class="mini-btn" style="background:#4ca65a;padding:5px 10px;" type="button">Shop [Tab]</button>
+              <button id="btn-super" class="super-btn" style="padding:5px 9px;font-size:11px;" type="button">⚡ SUPER [Q]</button>
+              <button id="btn-hud-build" class="mini-btn" style="background:#b87d2e;padding:5px 9px;" type="button">Build [B]</button>
+              <button id="btn-hud-shop" class="mini-btn" style="background:#4ca65a;padding:5px 9px;" type="button">Shop [Tab]</button>
             </div>
           </div>
         </div>
@@ -167,9 +183,9 @@ export class Overlay2D {
             <div class="ctrl-item"><strong>Arrow Keys</strong><span>Up/Down = Walk, Left/Right = Strafe</span></div>
             <div class="ctrl-item"><strong>Mouse / [ ] / Num</strong><span>Click canvas to lock • Numpad 4/6/8/2 orbit</span></div>
             <div class="ctrl-item"><strong>Space</strong><span>Attack / Shoot crosshair</span></div>
-            <div class="ctrl-item"><strong>E</strong><span>Fill at Lake / Pour on Tree</span></div>
-            <div class="ctrl-item"><strong>Q / Shift</strong><span>Super Power (uses Stamina)</span></div>
-            <div class="ctrl-item"><strong>Tab / Esc</strong><span>Shop &nbsp;•&nbsp; Release Mouse &amp; Pause</span></div>
+            <div class="ctrl-item"><strong>E</strong><span>Water / Repair Tree Defences</span></div>
+            <div class="ctrl-item"><strong>B / R</strong><span>Build Mode &amp; Rotate Trap</span></div>
+            <div class="ctrl-item"><strong>Tab / M / Esc</strong><span>Shop &nbsp;•&nbsp; Full Map &nbsp;•&nbsp; Pause</span></div>
           </div>
 
           <div class="settings-box">
@@ -215,6 +231,10 @@ export class Overlay2D {
               <div class="shop-col-title weapon">WEAPONS (Fire Aura)</div>
               <div id="shop-weapon-list"></div>
             </div>
+            <div>
+              <div class="shop-col-title trap">TRAPS &amp; DEFENCES (Coins)</div>
+              <div id="shop-trap-list"></div>
+            </div>
           </div>
         </div>
       </div>
@@ -241,10 +261,30 @@ export class Overlay2D {
       </div>
 
       <div id="end-screen" class="modal-backdrop hidden">
-        <div class="wood-modal start-modal" style="width:450px;">
+        <div class="wood-modal start-modal" style="width:470px;">
           <h2 id="end-title">GAME OVER</h2>
           <p id="end-body" class="subtitle"></p>
-          <button id="btn-end-restart" class="wood-btn primary" type="button">RESTART</button>
+          <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;">
+            <button id="btn-end-restart" class="wood-btn primary" type="button">RESTART</button>
+            <button id="btn-end-endless" class="wood-btn hidden" style="background:#b87d2e;" type="button">KEEP EXPLORING</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="fullmap-screen" class="modal-backdrop hidden">
+        <div class="wood-modal fullmap-modal">
+          <div class="shop-header" style="margin-bottom:10px;padding-bottom:8px;">
+            <h2 style="font-size:22px;">ISLAND WORLD MAP</h2>
+            <button id="btn-fullmap-close" class="mini-btn" type="button">Close [M / Esc]</button>
+          </div>
+          <canvas id="fullmap-canvas" class="fullmap-canvas" width="460" height="460"></canvas>
+          <div class="fullmap-legend">
+            <span>🌳 Sacred Tree</span>
+            <span>💧 Lake &amp; Pond</span>
+            <span>⚠️ Active Portal</span>
+            <span>🔺 You &amp; View</span>
+            <span>👾 Monsters</span>
+          </div>
         </div>
       </div>
 
@@ -316,9 +356,14 @@ export class Overlay2D {
     this.shopAuraEl = this.root.querySelector('#shop-aura');
     this.shopWaterList = this.root.querySelector('#shop-water-list');
     this.shopWeaponList = this.root.querySelector('#shop-weapon-list');
+    this.shopTrapList = this.root.querySelector('#shop-trap-list');
+    this.buildBarEl = this.root.querySelector('#build-bar');
+    this.buildSlotsEl = this.root.querySelector('#build-slots');
+    this.buildBtn = this.root.querySelector('#btn-hud-build');
     this.endTitle = this.root.querySelector('#end-title');
     this.endBody = this.root.querySelector('#end-body');
     this.endRestartBtn = this.root.querySelector('#btn-end-restart');
+    this.endEndlessBtn = this.root.querySelector('#btn-end-endless');
     this.promptEl = this.root.querySelector('#hud-prompt');
     this.toastEl = this.root.querySelector('#hud-toast');
     this.cinematicEl = this.root.querySelector('#cinematic-banner');
@@ -340,9 +385,22 @@ export class Overlay2D {
     };
     this.compassTreeEl = this.root.querySelector('#compass-tree');
     this.compassLakeEl = this.root.querySelector('#compass-lake');
+    this.compassPortalEl = this.root.querySelector('#compass-portal');
+    this.compassCardinals = {
+      n: this.root.querySelector('#compass-c-n'),
+      e: this.root.querySelector('#compass-c-e'),
+      s: this.root.querySelector('#compass-c-s'),
+      w: this.root.querySelector('#compass-c-w'),
+    };
+    this.portalWarningsEl = this.root.querySelector('#portal-warnings');
     this.crosshairEl = this.root.querySelector('#tps-crosshair');
+    this.minimapWrapEl = this.root.querySelector('#minimap-wrap');
     this.minimapCanvas = this.root.querySelector('#minimap-canvas');
     this.minimapCtx = this.minimapCanvas?.getContext('2d') || null;
+    this.fullMapScreen = this.root.querySelector('#fullmap-screen');
+    this.fullMapCanvas = this.root.querySelector('#fullmap-canvas');
+    this.fullMapCtx = this.fullMapCanvas?.getContext('2d') || null;
+    this.mapBtn = this.root.querySelector('#btn-hud-map');
     this.toastTimer = null;
     this.cinematicTimer = null;
     this.tutorialTimer = null;
@@ -352,14 +410,19 @@ export class Overlay2D {
   bindButtons() {
     this.root.querySelector('#btn-start').addEventListener('click', () => this.callbacks.onStart?.());
     this.root.querySelector('#btn-hud-pause').addEventListener('click', () => this.callbacks.onPause?.());
+    this.buildBtn?.addEventListener('click', () => this.callbacks.onToggleBuild?.());
     this.root.querySelector('#btn-hud-shop').addEventListener('click', () => this.callbacks.onToggleShop?.());
     this.root.querySelector('#btn-shop-close').addEventListener('click', () => this.callbacks.onToggleShop?.(false));
+    this.mapBtn?.addEventListener('click', () => this.callbacks.onToggleMap?.());
+    this.minimapWrapEl?.addEventListener('click', () => this.callbacks.onToggleMap?.());
+    this.root.querySelector('#btn-fullmap-close')?.addEventListener('click', () => this.callbacks.onToggleMap?.(false));
     this.muteBtn.addEventListener('click', () => this.callbacks.onToggleMute?.());
     this.superBtn.addEventListener('click', () => this.callbacks.onSuperPower?.());
     this.root.querySelector('#btn-resume').addEventListener('click', () => this.callbacks.onResume?.());
     this.root.querySelector('#btn-pause-shop').addEventListener('click', () => this.callbacks.onToggleShop?.(true));
     this.root.querySelector('#btn-restart').addEventListener('click', () => this.callbacks.onRestart?.());
     this.endRestartBtn.addEventListener('click', () => this.callbacks.onRestart?.());
+    this.endEndlessBtn?.addEventListener('click', () => this.callbacks.onContinueEndless?.());
     this.root.querySelector('#btn-buff-heart').addEventListener('click', () => this.callbacks.onChooseBuff?.('heart'));
     this.root.querySelector('#btn-buff-rage').addEventListener('click', () => this.callbacks.onChooseBuff?.('rage'));
     this.root.querySelector('#btn-buff-swift').addEventListener('click', () => this.callbacks.onChooseBuff?.('swift'));
@@ -450,6 +513,18 @@ export class Overlay2D {
     this.shopScreen.classList.add('hidden');
   }
 
+  showFullMap(nav) {
+    if (!this.fullMapScreen) return;
+    this.fullMapScreen.classList.remove('hidden');
+    if (this.fullMapCtx && nav) {
+      this.drawWorldMap(this.fullMapCtx, this.fullMapCanvas.width, this.fullMapCanvas.height, nav, true);
+    }
+  }
+
+  hideFullMap() {
+    this.fullMapScreen?.classList.add('hidden');
+  }
+
   renderShop(s) {
     this.shopCoinsEl.textContent = `${s.coins}`;
     this.shopAuraEl.textContent = `${s.aura}`;
@@ -506,6 +581,42 @@ export class Overlay2D {
       }
       this.shopWeaponList.appendChild(card);
     });
+
+    if (this.shopTrapList) {
+      const TRAP_ICONS = {
+        barricade: '🪵',
+        spike: '🗡️',
+        scarecrow: '🎃',
+        mud: '🟤',
+        firepot: '🔥',
+      };
+      this.shopTrapList.innerHTML = '';
+      GAME_CONFIG.TRAPS.forEach((tr) => {
+        const unlocked = !tr.requiresWeapon || ownedSet.has(tr.requiresWeapon);
+        const stock = s.trapStock?.[tr.id] || 0;
+        const placed = s.trapPlacedCounts?.[tr.id] || 0;
+        const canBuy = unlocked && s.coins >= tr.costCoins && stock < tr.maxCount;
+        const state = !unlocked ? 'locked' : canBuy ? 'buy' : stock > 0 ? 'equip' : 'locked';
+        const label = !unlocked ? '🔒 STAFF' : canBuy ? 'BUY (+1)' : stock >= tr.maxCount ? 'MAX' : '🔒 COINS';
+
+        const card = document.createElement('div');
+        card.className = `shop-card ${state === 'locked' ? 'locked' : 'affordable'}`;
+        card.innerHTML = `
+          <div class="shop-icon-box" style="font-size:20px;">${TRAP_ICONS[tr.id] || '🛡️'}</div>
+          <div class="shop-info">
+            <div class="name">${tr.name} <span style="font-size:11px;color:#ffd166;">(${stock} held • ${placed}/${tr.maxCount})</span></div>
+            <div class="desc">${tr.description}</div>
+            <div class="cost">🪙 ${tr.costCoins} Coins</div>
+          </div>
+          <button class="shop-action-btn ${state}" ${canBuy ? '' : 'disabled'}>${label}</button>
+        `;
+        if (canBuy) {
+          card.addEventListener('mouseenter', () => this.callbacks.onShopHover?.());
+          card.querySelector('button').addEventListener('click', () => this.callbacks.onBuyTrap?.(tr.id));
+        }
+        this.shopTrapList.appendChild(card);
+      });
+    }
   }
 
   showHud(visible) {
@@ -521,7 +632,33 @@ export class Overlay2D {
     this.staminaTxt.textContent = `${Math.floor(s.stamina)}/${s.maxStamina}`;
     this.staminaFill.style.width = `${stamPct}%`;
 
-    this.stageTxt.textContent = `Stage ${s.stageNumber}/5 • ${s.stageName}`;
+    const totalStages = GAME_CONFIG.TREE_STAGES.length;
+    const hTxt = s.treeHeight ? ` (${s.treeHeight}m)` : '';
+    this.stageTxt.textContent = `Stage ${s.stageNumber}/${totalStages} • ${s.stageName}${hTxt}`;
+
+    if (this.buildBtn) {
+      const totalHeld = Object.values(s.trapStock || {}).reduce((a, b) => a + b, 0);
+      this.buildBtn.textContent = s.buildMode ? 'Building [B]' : `Build (${totalHeld}) [B]`;
+      this.buildBtn.style.background = s.buildMode ? '#52d17c' : '#b87d2e';
+    }
+
+    if (this.buildBarEl && this.buildSlotsEl) {
+      this.buildBarEl.classList.toggle('hidden', !s.buildMode);
+      if (s.buildMode) {
+        const TRAP_ICONS = { barricade: '🪵', spike: '🗡️', scarecrow: '🎃', mud: '🟤', firepot: '🔥' };
+        this.buildSlotsEl.innerHTML = '';
+        GAME_CONFIG.TRAPS.forEach((tr, idx) => {
+          const stock = s.trapStock?.[tr.id] || 0;
+          const active = idx === s.selectedTrapIndex;
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = `build-slot ${active ? 'active' : ''} ${stock <= 0 ? 'empty' : ''}`;
+          btn.innerHTML = `<span>[${idx + 1}] ${TRAP_ICONS[tr.id] || ''} ${tr.name.split(' ')[0]}</span><span style="color:#ffd166;">x${stock}</span>`;
+          btn.addEventListener('click', () => this.callbacks.onSelectTrapIndex?.(idx));
+          this.buildSlotsEl.appendChild(btn);
+        });
+      }
+    }
     const treePct = Math.max(0, Math.min(100, (s.treeHp / Math.max(1, s.treeMaxHp)) * 100));
     this.treeHpTxt.textContent = `${Math.ceil(s.treeHp)}/${s.treeMaxHp}`;
     this.treeHpFill.style.width = `${treePct}%`;
@@ -536,7 +673,7 @@ export class Overlay2D {
 
     this.coinsEl.textContent = `${s.coins}`;
     this.auraEl.textContent = `${s.aura}`;
-    this.muteBtn.textContent = s.muted ? 'MUTED' : 'AUDIO ON';
+    this.muteBtn.textContent = s.muted ? 'MUTED [N]' : 'AUDIO [N]';
     if (this.pointerHintEl) {
       this.pointerHintEl.classList.toggle('hidden', Boolean(s.pointerLocked || s.boss));
     }
@@ -706,33 +843,100 @@ export class Overlay2D {
 
   updateCompassAndMinimap(nav) {
     if (!nav) return;
+    const normalizeDelta = (ang) => {
+      let d = ang - nav.camYaw;
+      while (d > Math.PI) d -= Math.PI * 2;
+      while (d < -Math.PI) d += Math.PI * 2;
+      return d;
+    };
+
     const placeMarker = (el, icon, tx, tz) => {
       if (!el) return;
       const dx = tx - nav.heroX;
       const dz = tz - nav.heroZ;
       const dist = Math.round(Math.hypot(dx, dz));
       const bearing = Math.atan2(dx, dz);
-      let delta = bearing - nav.camYaw;
-      while (delta > Math.PI) delta -= Math.PI * 2;
-      while (delta < -Math.PI) delta += Math.PI * 2;
+      const delta = normalizeDelta(bearing);
       const clamped = Math.max(-1, Math.min(1, -delta / (Math.PI * 0.58)));
-      const pct = 50 + clamped * 40;
+      const pct = 50 + clamped * 38;
       const prefix = clamped <= -0.96 ? '◀ ' : '';
       const suffix = clamped >= 0.96 ? ' ▶' : '';
       el.style.left = `${pct}%`;
       el.textContent = `${prefix}${icon} ${dist}m${suffix}`;
     };
 
+    // Cardinal bearings (N = -Z -> bearing PI, E = +X -> PI/2, S = +Z -> 0, W = -X -> -PI/2)
+    const cardinalBearings = { n: Math.PI, e: Math.PI / 2, s: 0, w: -Math.PI / 2 };
+    for (const [k, b] of Object.entries(cardinalBearings)) {
+      const el = this.compassCardinals?.[k];
+      if (!el) continue;
+      const d = normalizeDelta(b);
+      const visible = Math.abs(d) <= Math.PI * 0.62;
+      el.style.display = visible ? 'block' : 'none';
+      if (visible) {
+        const pct = 50 + (-d / (Math.PI * 0.58)) * 38;
+        el.style.left = `${pct}%`;
+      }
+    }
+
     placeMarker(this.compassTreeEl, '🌳', nav.treeX, nav.treeZ);
     placeMarker(this.compassLakeEl, '💧', nav.lakeX, nav.lakeZ);
 
-    const ctx = this.minimapCtx;
-    if (!ctx) return;
-    const w = this.minimapCanvas.width;
-    const h = this.minimapCanvas.height;
+    const activePortals = nav.activePortals || [];
+    if (this.compassPortalEl) {
+      if (activePortals.length > 0) {
+        this.compassPortalEl.classList.remove('hidden');
+        // Show closest active portal on compass
+        let closest = activePortals[0];
+        let bestD = Infinity;
+        for (const p of activePortals) {
+          const d = Math.hypot(p.x - nav.heroX, p.z - nav.heroZ);
+          if (d < bestD) { bestD = d; closest = p; }
+        }
+        placeMarker(this.compassPortalEl, '⚠️', closest.x, closest.z);
+      } else {
+        this.compassPortalEl.classList.add('hidden');
+      }
+    }
+
+    // Directional HUD warning arrows for active wave portals
+    if (this.portalWarningsEl) {
+      if (activePortals.length === 0) {
+        if (this.portalWarningsEl.childElementCount > 0) this.portalWarningsEl.innerHTML = '';
+      } else {
+        this.portalWarningsEl.innerHTML = activePortals
+          .map((p) => {
+            const dx = p.x - nav.heroX;
+            const dz = p.z - nav.heroZ;
+            const dist = Math.round(Math.hypot(dx, dz));
+            const delta = normalizeDelta(Math.atan2(dx, dz));
+            const dirArrow =
+              Math.abs(delta) < 0.35
+                ? '▲ AHEAD'
+                : Math.abs(delta) > Math.PI * 0.72
+                  ? '▼ BEHIND'
+                  : delta < 0
+                    ? '▶ RIGHT'
+                    : '◀ LEFT';
+            return `<span class="portal-warn-pill">⚠️ ${p.name} (${dist}m ${dirArrow})</span>`;
+          })
+          .join('');
+      }
+    }
+
+    if (this.minimapCtx) {
+      this.drawWorldMap(this.minimapCtx, this.minimapCanvas.width, this.minimapCanvas.height, nav, false);
+    }
+    if (this.fullMapCtx && this.fullMapScreen && !this.fullMapScreen.classList.contains('hidden')) {
+      this.drawWorldMap(this.fullMapCtx, this.fullMapCanvas.width, this.fullMapCanvas.height, nav, true);
+    }
+  }
+
+  drawWorldMap(ctx, w, h, nav, detailed = false) {
     const cx = w / 2;
     const cy = h / 2;
-    const scale = (w * 0.45) / nav.islandRadius;
+    const scale = (w * (detailed ? 0.44 : 0.45)) / nav.islandRadius;
+    const activeIds = new Set((nav.activePortals || []).map((p) => p.id));
 
     ctx.clearRect(0, 0, w, h);
 
@@ -741,47 +945,136 @@ export class Overlay2D {
     ctx.arc(cx, cy, nav.islandRadius * scale, 0, Math.PI * 2);
     ctx.fillStyle = nav.stageNumber >= 3 ? '#2c5e36' : '#4a4138';
     ctx.fill();
-    ctx.lineWidth = 2;
+    ctx.lineWidth = detailed ? 3 : 2;
     ctx.strokeStyle = '#7d6e5a';
     ctx.stroke();
 
-    // Lake ellipse
-    ctx.beginPath();
-    ctx.ellipse(
-      cx + nav.lakeX * scale,
-      cy + nav.lakeZ * scale,
-      nav.lakeRx * scale,
-      nav.lakeRz * scale,
-      0,
-      0,
-      Math.PI * 2
-    );
-    ctx.fillStyle = '#2579a8';
-    ctx.fill();
+    // Biome regions
+    for (const z of WORLD_3D.ZONES) {
+      ctx.beginPath();
+      ctx.arc(cx + z.x * scale, cy + z.z * scale, z.radius * scale, 0, Math.PI * 2);
+      ctx.fillStyle = z.mapColor;
+      ctx.fill();
+    }
 
-    // Rocks
+    // Coastal boundary rivers (N and S arcs)
+    ctx.strokeStyle = '#2579a8';
+    ctx.lineWidth = detailed ? 5 : 2.5;
+    for (const [startA, endA] of [[-Math.PI * 0.62, -Math.PI * 0.38], [Math.PI * 0.38, Math.PI * 0.62]]) {
+      ctx.beginPath();
+      ctx.arc(cx, cy, 75.5 * scale, startA, endA);
+      ctx.stroke();
+    }
+
+    // Main Lake + Second Crystal Pond
+    const drawWater = (lx, lz, rx, rz) => {
+      ctx.beginPath();
+      ctx.ellipse(cx + lx * scale, cy + lz * scale, rx * scale, rz * scale, 0, 0, Math.PI * 2);
+      ctx.fillStyle = '#2579a8';
+      ctx.fill();
+    };
+    drawWater(nav.lakeX, nav.lakeZ, nav.lakeRx, nav.lakeRz);
+    drawWater(
+      WORLD_3D.SECOND_POND.x,
+      WORLD_3D.SECOND_POND.z,
+      WORLD_3D.SECOND_POND.rx,
+      WORLD_3D.SECOND_POND.rz
+    );
+
+    // Ruined Village stone walls
+    ctx.fillStyle = '#a3988c';
+    for (const b of nav.walls || []) {
+      const bw = Math.max(2, b.halfW * 2 * scale);
+      const bd = Math.max(2, b.halfD * 2 * scale);
+      ctx.fillRect(cx + b.x * scale - bw / 2, cy + b.z * scale - bd / 2, bw, bd);
+    }
+
+    // Rocks & forest trees
     ctx.fillStyle = '#8b8378';
     for (const r of nav.rocks || []) {
       ctx.beginPath();
-      ctx.arc(cx + r.x * scale, cy + r.z * scale, Math.max(2, r.radius * scale), 0, Math.PI * 2);
+      ctx.arc(cx + r.x * scale, cy + r.z * scale, Math.max(detailed ? 2.5 : 1.4, r.radius * scale), 0, Math.PI * 2);
       ctx.fill();
+    }
+    ctx.fillStyle = '#1f4f28';
+    for (const t of nav.forestTrees || []) {
+      ctx.beginPath();
+      ctx.arc(cx + t.x * scale, cy + t.z * scale, Math.max(detailed ? 3.2 : 1.8, 1.3 * scale), 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // 4 Edge Monster Portals + Active Warning Arrows
+    for (const p of WORLD_3D.PORTALS) {
+      const px = cx + p.x * scale;
+      const py = cy + p.z * scale;
+      const isAct = activeIds.has(p.id);
+      if (isAct) {
+        ctx.beginPath();
+        ctx.arc(px, py, detailed ? 11 : 6.5, 0, Math.PI * 2);
+        ctx.strokeStyle = 'rgba(255, 89, 94, 0.9)';
+        ctx.lineWidth = detailed ? 2.2 : 1.5;
+        ctx.stroke();
+
+        // Warning arrow pointing inward from active portal toward Tree
+        const angToCenter = Math.atan2(-p.z, -p.x);
+        ctx.save();
+        ctx.translate(px, py);
+        ctx.rotate(angToCenter);
+        ctx.beginPath();
+        ctx.moveTo(detailed ? 15 : 9, 0);
+        ctx.lineTo(detailed ? 7 : 4, detailed ? -4.5 : -2.8);
+        ctx.lineTo(detailed ? 7 : 4, detailed ? 4.5 : 2.8);
+        ctx.closePath();
+        ctx.fillStyle = '#ff595e';
+        ctx.fill();
+        ctx.restore();
+      }
+      ctx.beginPath();
+      ctx.arc(px, py, detailed ? 5 : 3, 0, Math.PI * 2);
+      ctx.fillStyle = isAct ? '#ff595e' : '#9b5de5';
+      ctx.fill();
+    }
+
+    // Full Map Zone Labels
+    if (detailed) {
+      ctx.font = 'bold 11px Trebuchet MS, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = 'rgba(255, 245, 220, 0.92)';
+      ctx.strokeStyle = 'rgba(18, 12, 8, 0.85)';
+      ctx.lineWidth = 3;
+      for (const z of WORLD_3D.ZONES) {
+        const lx = cx + z.x * scale;
+        const ly = cy + z.z * scale - (z.id === 'meadow' ? 14 : 0);
+        ctx.strokeText(z.name, lx, ly);
+        ctx.fillText(z.name, lx, ly);
+      }
+    }
+
+    // Placed traps & barricades
+    for (const tr of nav.traps || []) {
+      const tx = cx + tr.x * scale;
+      const ty = cy + tr.z * scale;
+      ctx.fillStyle =
+        tr.id === 'barricade' ? '#c88a4b' : tr.id === 'scarecrow' ? '#f4a261' : tr.id === 'firepot' ? '#ff6b35' : tr.id === 'mud' ? '#6d5541' : '#dfe6e9';
+      const sz = detailed ? 4.5 : 2.5;
+      ctx.fillRect(tx - sz / 2, ty - sz / 2, sz, sz);
     }
 
     // Center Tree beacon
     const trX = cx + nav.treeX * scale;
     const trY = cy + nav.treeZ * scale;
     ctx.beginPath();
-    ctx.arc(trX, trY, 5.2, 0, Math.PI * 2);
-    ctx.fillStyle = nav.stageNumber >= 5 ? '#ffd166' : '#6fd464';
+    ctx.arc(trX, trY, detailed ? 7.5 : 4.8, 0, Math.PI * 2);
+    ctx.fillStyle = nav.stageNumber >= GAME_CONFIG.TREE_STAGES.length ? '#ffd166' : '#6fd464';
     ctx.fill();
     ctx.strokeStyle = '#1b3b1f';
-    ctx.lineWidth = 1.2;
+    ctx.lineWidth = 1.4;
     ctx.stroke();
 
     // Pickups
     for (const p of nav.pickups || []) {
       ctx.beginPath();
-      ctx.arc(cx + p.x * scale, cy + p.z * scale, 2.1, 0, Math.PI * 2);
+      ctx.arc(cx + p.x * scale, cy + p.z * scale, detailed ? 3.2 : 1.8, 0, Math.PI * 2);
       ctx.fillStyle =
         p.type === 'aura' ? '#ff9f43' : p.type === 'fruit' || p.type === 'heart' ? '#52d17c' : p.type === 'rage' ? '#ff595e' : p.type === 'swift' ? '#4cc9f0' : '#ffd166';
       ctx.fill();
@@ -790,37 +1083,33 @@ export class Overlay2D {
     // Monsters & Boss
     for (const m of nav.monsters || []) {
       ctx.beginPath();
-      ctx.arc(cx + m.x * scale, cy + m.z * scale, m.isBoss ? 4.5 : 2.5, 0, Math.PI * 2);
+      ctx.arc(cx + m.x * scale, cy + m.z * scale, m.isBoss ? (detailed ? 7 : 4.2) : (detailed ? 4 : 2.3), 0, Math.PI * 2);
       ctx.fillStyle = m.isBoss ? '#ff3b3b' : '#f39c12';
       ctx.fill();
     }
 
-    // Hero camera cone + directional chevron (Note: forward = (sin(yaw), cos(yaw)) in XZ -> in canvas +Z is down, +X is right)
+    // Hero camera cone + directional arrow
     const hx = cx + nav.heroX * scale;
     const hy = cy + nav.heroZ * scale;
-    const fwdDx = Math.sin(nav.camYaw);
-    const fwdDy = Math.cos(nav.camYaw);
-    const camCanvasAngle = Math.atan2(fwdDy, fwdDx);
+    const camCanvasAngle = Math.atan2(Math.cos(nav.camYaw), Math.sin(nav.camYaw));
 
     ctx.save();
     ctx.translate(hx, hy);
     ctx.rotate(camCanvasAngle);
     ctx.beginPath();
     ctx.moveTo(0, 0);
-    ctx.arc(0, 0, 18, -0.45, 0.45);
+    ctx.arc(0, 0, detailed ? 26 : 16, -0.45, 0.45);
     ctx.closePath();
     ctx.fillStyle = 'rgba(255, 243, 161, 0.22)';
     ctx.fill();
 
-    // Hero directional arrow
-    const hFwdDx = Math.sin(nav.heroFacing);
-    const hFwdDy = Math.cos(nav.heroFacing);
-    ctx.rotate(Math.atan2(hFwdDy, hFwdDx) - camCanvasAngle);
+    const heroCanvasAngle = Math.atan2(Math.cos(nav.heroFacing), Math.sin(nav.heroFacing));
+    ctx.rotate(heroCanvasAngle - camCanvasAngle);
     ctx.beginPath();
-    ctx.moveTo(6, 0);
-    ctx.lineTo(-4, -3.5);
-    ctx.lineTo(-2.5, 0);
-    ctx.lineTo(-4, 3.5);
+    ctx.moveTo(detailed ? 8.5 : 5.8, 0);
+    ctx.lineTo(detailed ? -5.5 : -3.8, detailed ? -4.8 : -3.2);
+    ctx.lineTo(detailed ? -3 : -2, 0);
+    ctx.lineTo(detailed ? -5.5 : -3.8, detailed ? 4.8 : 3.2);
     ctx.closePath();
     ctx.fillStyle = '#ffffff';
     ctx.fill();
@@ -832,6 +1121,9 @@ export class Overlay2D {
     this.endTitle.textContent = won ? 'GOD TREE AWAKENED!' : 'GAME OVER';
     this.endBody.textContent = msg;
     this.endRestartBtn.textContent = won ? 'PLAY AGAIN' : 'RESTART';
+    if (this.endEndlessBtn) {
+      this.endEndlessBtn.classList.toggle('hidden', !won);
+    }
     this.endScreen.classList.remove('hidden');
   }
 

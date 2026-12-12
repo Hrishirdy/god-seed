@@ -9,13 +9,16 @@ import { WORLD_3D } from '../world/WorldConfig.js';
  */
 export class CameraRig {
   constructor(aspect) {
-    this.camera = new THREE.PerspectiveCamera(56, aspect, 0.3, 180);
+    this.camera = new THREE.PerspectiveCamera(56, aspect, 0.3, 340);
     this.smoothHeroPos = new THREE.Vector3(WORLD_3D.HERO_START.x, 0, WORLD_3D.HERO_START.z);
     this.anchorPos = new THREE.Vector3();
     this.desiredPos = new THREE.Vector3();
     this.lookTarget = new THREE.Vector3();
     this.shakeTime = 0;
     this.shakeIntensity = 0;
+    this.pullbackTimer = 0;
+    this.pullbackDuration = 1;
+    this.pullbackExtra = 0;
     this.currentDist = WORLD_3D.CAMERA.DISTANCE;
     this.activeYaw = WORLD_3D.HERO_START.facing || Math.PI / 2;
     this.activePitch = WORLD_3D.CAMERA.PITCH_DEFAULT;
@@ -90,6 +93,12 @@ export class CameraRig {
     this.shakeIntensity = Math.max(this.shakeIntensity, intensity);
   }
 
+  triggerEvolutionPullback(durationSec = 2.6, extraDist = 5.5) {
+    this.pullbackDuration = Math.max(0.5, durationSec);
+    this.pullbackTimer = this.pullbackDuration;
+    this.pullbackExtra = Math.max(this.pullbackExtra, extraDist);
+  }
+
   /**
    * Pulls the camera closer along the anchor->desired ray whenever blocked by
    * tree trunks/canopies, rocks, or ground plane.
@@ -114,7 +123,7 @@ export class CameraRig {
     if (colliders?.circles) {
       for (const c of colliders.circles) {
         const blockRad = c.radius + 0.45;
-        const maxH = c.kind === 'tree' ? 4.8 : 1.9;
+        const maxH = c.kind === 'tree' ? 5.2 : c.kind === 'cliff' ? 6.0 : 2.4;
         const ox = this.anchorPos.x - c.x;
         const oz = this.anchorPos.z - c.z;
         const a = rayDirX * rayDirX + rayDirZ * rayDirZ;
@@ -132,6 +141,41 @@ export class CameraRig {
           const hitY = this.anchorPos.y + rayDirY * tHit;
           if (hitY >= -0.1 && hitY <= maxH) {
             maxAllowed = Math.max(MIN_DIST, tHit - 0.35);
+          }
+        }
+      }
+    }
+
+    if (colliders?.boxes) {
+      for (const box of colliders.boxes) {
+        const minX = box.x - box.halfW - 0.35;
+        const maxX = box.x + box.halfW + 0.35;
+        const minZ = box.z - box.halfD - 0.35;
+        const maxZ = box.z + box.halfD + 0.35;
+        let tMin = 0.05;
+        let tMax = maxAllowed;
+        if (Math.abs(rayDirX) < 1e-5) {
+          if (this.anchorPos.x < minX || this.anchorPos.x > maxX) continue;
+        } else {
+          let tx1 = (minX - this.anchorPos.x) / rayDirX;
+          let tx2 = (maxX - this.anchorPos.x) / rayDirX;
+          if (tx1 > tx2) { const tmp = tx1; tx1 = tx2; tx2 = tmp; }
+          tMin = Math.max(tMin, tx1);
+          tMax = Math.min(tMax, tx2);
+        }
+        if (Math.abs(rayDirZ) < 1e-5) {
+          if (this.anchorPos.z < minZ || this.anchorPos.z > maxZ) continue;
+        } else {
+          let tz1 = (minZ - this.anchorPos.z) / rayDirZ;
+          let tz2 = (maxZ - this.anchorPos.z) / rayDirZ;
+          if (tz1 > tz2) { const tmp = tz1; tz1 = tz2; tz2 = tmp; }
+          tMin = Math.max(tMin, tz1);
+          tMax = Math.min(tMax, tz2);
+        }
+        if (tMin <= tMax && tMin < maxAllowed) {
+          const hitY = this.anchorPos.y + rayDirY * tMin;
+          if (hitY >= -0.1 && hitY <= (box.height || 2.8)) {
+            maxAllowed = Math.max(MIN_DIST, tMin - 0.25);
           }
         }
       }
@@ -164,8 +208,16 @@ export class CameraRig {
       this.activePitch,
       colliders
     );
-    const distRate = safeDist < this.currentDist ? 22 : 8.5;
-    this.currentDist += (safeDist - this.currentDist) * (1 - Math.exp(-distRate * dt));
+    let targetDist = safeDist;
+    if (this.pullbackTimer > 0) {
+      this.pullbackTimer = Math.max(0, this.pullbackTimer - dt);
+      const p = 1 - this.pullbackTimer / this.pullbackDuration;
+      const bell = Math.sin(p * Math.PI);
+      targetDist = safeDist + this.pullbackExtra * bell;
+      if (this.pullbackTimer === 0) this.pullbackExtra = 0;
+    }
+    const distRate = targetDist < this.currentDist ? 22 : 7.5;
+    this.currentDist += (targetDist - this.currentDist) * (1 - Math.exp(-distRate * dt));
 
     const { look } = this.computeVectors(
       this.smoothHeroPos.x,

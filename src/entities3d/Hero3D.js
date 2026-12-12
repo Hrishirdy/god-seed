@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { GAME_CONFIG } from '../config.js';
 import { WORLD_3D } from '../world/WorldConfig.js';
+import { resolveEntityCollisions } from '../world/CollisionHelper.js';
 
 /**
  * Low-poly 3D Hero: 16-year-old boy with messy dark hair, green scarf,
@@ -34,6 +35,10 @@ export class Hero3D {
     this.ownedWeapons = new Set(['fist']);
     this.coins = 0;
     this.fireAura = 0;
+    this.trapStock = {};
+    for (const t of GAME_CONFIG.TRAPS) {
+      this.trapStock[t.id] = 0;
+    }
 
     this.facingAngle = WORLD_3D.HERO_START.facing || Math.PI / 2;
     this.attackAimLockTimer = 0;
@@ -515,44 +520,7 @@ export class Hero3D {
   }
 
   resolveCollisions(colliders) {
-    const maxR = WORLD_3D.ISLAND_SAFE_RADIUS - this.radius;
-    const distCenter = Math.hypot(this.x, this.z);
-    if (distCenter > maxR && distCenter > 0.0001) {
-      const s = maxR / distCenter;
-      this.x *= s;
-      this.z *= s;
-    }
-
-    if (colliders.lake) {
-      const l = colliders.lake;
-      const dx = this.x - l.x;
-      const dz = this.z - l.z;
-      const rx = l.rx + this.radius * 0.45;
-      const rz = l.rz + this.radius * 0.45;
-      const norm = (dx * dx) / (rx * rx) + (dz * dz) / (rz * rz);
-      if (norm < 1 && norm > 0.0001) {
-        const scale = 1 / Math.sqrt(norm);
-        this.x = l.x + dx * scale;
-        this.z = l.z + dz * scale;
-      }
-    }
-
-    if (colliders.circles) {
-      for (const c of colliders.circles) {
-        const dx = this.x - c.x;
-        const dz = this.z - c.z;
-        const dist = Math.hypot(dx, dz);
-        const minDist = c.radius + this.radius;
-        if (dist < minDist) {
-          if (dist > 0.0001) {
-            this.x = c.x + (dx / dist) * minDist;
-            this.z = c.z + (dz / dist) * minDist;
-          } else {
-            this.z = c.z + minDist;
-          }
-        }
-      }
-    }
+    resolveEntityCollisions(this, colliders);
   }
 
   animateRig() {
@@ -732,6 +700,17 @@ export class Hero3D {
     this.ownedWeapons.add(item.id);
     this.weaponIndex = index;
     this.updateWeaponVisual();
+    return true;
+  }
+
+  buyTrap(trapId) {
+    const cfg = GAME_CONFIG.TRAPS.find((t) => t.id === trapId);
+    if (!cfg) return false;
+    if (cfg.requiresWeapon && !this.ownedWeapons.has(cfg.requiresWeapon)) return false;
+    if (this.coins < cfg.costCoins) return false;
+    if ((this.trapStock[trapId] || 0) >= cfg.maxCount) return false;
+    this.coins -= cfg.costCoins;
+    this.trapStock[trapId] = (this.trapStock[trapId] || 0) + 1;
     return true;
   }
 

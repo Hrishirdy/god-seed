@@ -33,6 +33,11 @@ export class InputManager {
       attack: [],
       superPower: [],
       shop: [],
+      map: [],
+      mute: [],
+      toggleBuild: [],
+      rotateBuild: [],
+      placeBuild: [],
       pause: [],
       pointerLockPause: [],
       weaponSlot: [],
@@ -62,6 +67,10 @@ export class InputManager {
         else if (code === 'KeyQ' || code === 'ShiftLeft' || code === 'ShiftRight') {
           this.emit('superPower');
         } else if (code === 'Tab') this.emit('shop');
+        else if (code === 'KeyB') this.emit('toggleBuild');
+        else if (code === 'KeyR') this.emit('rotateBuild');
+        else if (code === 'KeyM') this.emit('map');
+        else if (code === 'KeyN') this.emit('mute');
         else if (code === 'Escape') this.emit('pause');
         else if (code === 'F9') this.emit('debugBalance');
         else if (
@@ -82,6 +91,7 @@ export class InputManager {
 
     this.onMouseDown = (e) => {
       if (e.button !== 0) return;
+      this.emit('placeBuild');
       if (this.canLockChecker() && !this.isPointerLocked && this.canvasElement?.requestPointerLock) {
         try {
           const maybePromise = this.canvasElement.requestPointerLock();
